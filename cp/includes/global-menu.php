@@ -16,6 +16,26 @@ $(function()
 <?php
 endif;
 ?>
+<div id="data-exposed-warning" class="message-warning" style="display: none; margin: 10px auto; width: 80%; text-align: center;">
+  Your web server serves files from the TradeX data/ directory (data/cp_user can be downloaded), so the admin
+  password hash and trade data are public. Block data/, logs/ and lib/ in the web server; see README.md.
+</div>
+<script language="JavaScript" type="text/javascript">
+// Ask the browser to fetch a private file; warn if the web server returns it
+(function()
+{
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '../data/cp_user?' + new Date().getTime(), true);
+    xhr.onreadystatechange = function()
+    {
+        if( xhr.readyState == 4 && xhr.status == 200 )
+        {
+            document.getElementById('data-exposed-warning').style.display = 'block';
+        }
+    };
+    xhr.send();
+})();
+</script>
 
     <div id="menu-bar">
       <div>
