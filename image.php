@@ -21,6 +21,9 @@ $C = array('dir_base' => '/home/soft/html/tradex',
 /*#</CONFIG>*/
 
 
+// Visitor session helpers (signed JSON cookie)
+require_once __DIR__ . '/lib/tracker.php';
+
 // Session variables
 $now = time();
 $g_session = null;
@@ -28,30 +31,18 @@ $session_length = 3600;
 $ip_hash = md5($_SERVER['REMOTE_ADDR']);
 $session_file = "data/sessions/{$ip_hash[0]}/{$ip_hash[0]}/{$_SERVER['REMOTE_ADDR']}";
 
-// Session cookie is set
-if( isset($_COOKIE['tdxsess']) )
+// Session cookie is set with a good signature: mark the visitor as loading images
+if( isset($_COOKIE['tdxsess']) && ($cookie_data = tdx_cookie_data($C['keyphrase'])) !== false && ($g_session = tdx_session_decode($cookie_data)) !== false )
 {
-    $cookie_data = base64_decode($_COOKIE['tdxsess']);
-    $cookie_signature = sha1($C['keyphrase'] . $cookie_data);
-    $g_session = unserialize($cookie_data);
+    $g_session['ni'] = false;
 
-    // Good signature
-    if( isset($_COOKIE['tdxsig']) && $_COOKIE['tdxsig'] == $cookie_signature )
-    {
-        $g_session['ni'] = false;
+    // Update cookie
+    $serialized = tdx_session_encode($g_session);
+    setcookie('tdxsess', base64_encode($serialized), $now + $session_length, '/', $C['domain']);
+    setcookie('tdxsig', tdx_sign($serialized, $C['keyphrase']), $now + $session_length, '/', $C['domain']);
 
-        // Update cookie
-        $serialized = serialize($g_session);
-        setcookie('tdxsess', base64_encode($serialized), $now + $session_length, '/', $C['domain']);
-        setcookie('tdxsig', sha1($C['keyphrase'] . $serialized), $now + $session_length, '/', $C['domain']);
-
-        // Update session file
-        $fp = fopen($session_file, 'w');
-        flock($fp, LOCK_EX);
-        fwrite($fp, $serialized);
-        flock($fp, LOCK_UN);
-        fclose($fp);
-    }
+    // Update session file
+    tdx_session_write_file($session_file, $serialized);
 }
 
 $images = array('actions-16x16.png',

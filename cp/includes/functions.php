@@ -169,6 +169,33 @@ function cp_session_cleanup($clean_all = false)
     }
 }
 
+// True when lib/config.php, in.php, out.php or image.php has no usable
+// passphrase (missing, too short, or the public default shipped in git).
+// The tracker scripts ignore visitor cookies until Global Settings is saved.
+function tracker_needs_setup()
+{
+    global $C;
+
+    require_once 'tracker.php';
+
+    if( !tdx_key_ok($C['keyphrase'] ?? null) )
+    {
+        return true;
+    }
+
+    foreach( array(FILE_IN_PHP, FILE_OUT_PHP, FILE_IMAGE_PHP) as $file )
+    {
+        $code = @file_get_contents($file);
+
+        if( $code === false || !preg_match("~'keyphrase' => '([^']*)'~", $code, $matches) || !tdx_key_ok($matches[1]) )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function merge_skim_scheme($scheme)
 {
     require_once 'dirdb.php';

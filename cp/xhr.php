@@ -1576,7 +1576,18 @@ function _xTradesHistoryShow()
 
 function _xGlobalSettingsShow()
 {
+    global $C;
+
+    require_once 'tracker.php';
+
     get_config_defaults();
+
+    // Replace a missing, short or public default passphrase
+    if( !tdx_key_ok($C['keyphrase'] ?? null) )
+    {
+        $C['keyphrase'] = bin2hex(random_bytes(16));
+    }
+
     JSON::Success(array(JSON_KEY_DIALOG => _xIncludeCapture('global-settings.php')));
 }
 
@@ -1645,6 +1656,9 @@ function _xGlobalSettingsSave()
     $v->Register($traffic_distrib, VT_EQUALS, 'The traffic distribution values must total 100%', 100);
 
     $v->Register($_REQUEST['keyphrase'], VT_IS_ALPHANUM, "The 'Passphrase' field may contain only English letters and numbers");
+
+    require_once 'tracker.php';
+    $v->Register(tdx_key_ok($_REQUEST['keyphrase'] ?? null), VT_IS_TRUE, "The 'Passphrase' field must be at least 16 characters and must not be the TradeX default");
 
     if( !$v->Validate() )
     {

@@ -17,6 +17,9 @@
 // Start output buffering to prevent accidental output before headers
 ob_start();
 
+// Visitor session helpers (signed JSON cookie)
+require_once __DIR__ . '/lib/tracker.php';
+
 @ini_set('memory_limit', -1);
 @set_time_limit(0);
 
@@ -63,12 +66,14 @@ $g_session = array(
     'ei' => array(),
     'ca'  => null,
     'v' => array(),
+    'ct' => 0,
     'ni' => false
 );
 
 
-$_SERVER['HTTP_USER_AGENT'] = str_replace('|', '', $_SERVER['HTTP_USER_AGENT']);
-$_SERVER['HTTP_REFERER'] = str_replace('|', '', $_SERVER['HTTP_REFERER']);
+$_SERVER['HTTP_USER_AGENT'] = tdx_log_field($_SERVER['HTTP_USER_AGENT'] ?? '');
+$_SERVER['HTTP_REFERER'] = tdx_log_field($_SERVER['HTTP_REFERER'] ?? '');
+$log_link = isset($_GET['l']) ? substr(tdx_log_field($_GET['l']), 0, 255) : '';
 
 
 // Sanitize input variables to prevent corruption
@@ -92,29 +97,19 @@ if( isset($_GET['u']) )
 }
 
 
-// Session cookie is set
+// Session cookie is set: only a correctly signed cookie is decoded, and a
+// cookie with a bad signature is ignored (the session stays 'unknown')
 if( isset($_COOKIE['tdxsess']) )
 {
-    $cookie_data = @base64_decode($_COOKIE['tdxsess']);
-    if( $cookie_data !== false )
-    {
-        $cookie_signature = sha1($C['keyphrase'] . $cookie_data);
-        $temp_session = @unserialize($cookie_data);
-        
-        if( $temp_session !== false && is_array($temp_session) )
-        {
-            $g_session = $temp_session;
-        }
+    $cookie_data = tdx_cookie_data($C['keyphrase']);
+    $temp_session = $cookie_data !== false ? tdx_session_decode($cookie_data) : false;
 
-        // Bad signature
-        if( !isset($_COOKIE['tdxsig']) || $_COOKIE['tdxsig'] != $cookie_signature )
-        {
-            $g_session['t'] = 'unknown';
-            $g_session['sys'] = true;
-        }
+    if( $temp_session !== false )
+    {
+        $g_session = $temp_session;
 
         // Cookie data does not match server-side stored data
-        else if( !is_file($session_file) || $cookie_data != file_get_contents($session_file) )
+        if( !is_file($session_file) || !hash_equals((string)@file_get_contents($session_file), $cookie_data) )
         {
             $g_session['t'] = 'unknown';
             $g_session['sys'] = true;
@@ -126,14 +121,21 @@ else
     // Existing session
     if( ($session_time = @filemtime($session_file)) !== false && $session_time >= $now - $session_length )
     {
-        $temp_session = @unserialize(@file_get_contents($session_file));
-        if( $temp_session !== false && is_array($temp_session) )
+        $temp_session = tdx_session_read_file($session_file);
+        if( $temp_session !== false )
         {
             $g_session = $temp_session;
         }
         $g_session['t'] = 'no-cookie';
         $g_session['sys'] = true;
     }
+}
+
+// A trade session must point at an existing trade
+if( !$g_session['sys'] && !is_file("data/trades/{$g_session['d']}") )
+{
+    $g_session['t'] = 'unknown';
+    $g_session['sys'] = true;
 }
 
 
@@ -331,7 +333,7 @@ if( $to_trade && file_exists("data/trade_stats/$send_to_trade") )
     // Update out log
     $fp = fopen("data/trade_stats/$send_to_trade-out", 'a');
     flock($fp, LOCK_EX);
-    fwrite($fp, "$now|{$_SERVER['REMOTE_ADDR']}|{$g_session['p']}|{$_SERVER['HTTP_USER_AGENT']}|{$g_session['c']}|{$_SERVER['HTTP_REFERER']}|{$_GET['l']}|{$g_session['l']}|0|0\n");
+    fwrite($fp, "$now|{$_SERVER['REMOTE_ADDR']}|{$g_session['p']}|{$_SERVER['HTTP_USER_AGENT']}|{$g_session['c']}|{$_SERVER['HTTP_REFERER']}|{$log_link}|{$g_session['l']}|0|0\n");
     flock($fp, LOCK_UN);
     fclose($fp);
 }
@@ -435,7 +437,7 @@ if( file_exists($logfile) )
 {
     $fp = fopen($logfile, 'a');
     flock($fp, LOCK_EX);
-    fwrite($fp, "$now|{$_SERVER['REMOTE_ADDR']}|{$g_session['p']}|{$_SERVER['HTTP_USER_AGENT']}|{$g_session['c']}|{$_SERVER['HTTP_REFERER']}|{$_GET['l']}|{$g_session['l']}|$fast|{$g_session['ni']}\n");
+    fwrite($fp, "$now|{$_SERVER['REMOTE_ADDR']}|{$g_session['p']}|{$_SERVER['HTTP_USER_AGENT']}|{$g_session['c']}|{$_SERVER['HTTP_REFERER']}|{$log_link}|{$g_session['l']}|$fast|{$g_session['ni']}\n");
     flock($fp, LOCK_UN);
     fclose($fp);
 }
@@ -444,17 +446,16 @@ if( file_exists($logfile) )
 // Update cookie
 $g_session['ei'] = array_unique($g_session['ei']);
 $g_session['ct'] = microtime_float();
-$serialized = serialize($g_session);
-setcookie('tdxsess', base64_encode($serialized), $now + $session_length, '/', $C['domain']);
-setcookie('tdxsig', sha1($C['keyphrase'] . $serialized), $now + $session_length, '/', $C['domain']);
+$serialized = tdx_session_encode($g_session);
+if( tdx_key_ok($C['keyphrase']) )
+{
+    setcookie('tdxsess', base64_encode($serialized), $now + $session_length, '/', $C['domain']);
+    setcookie('tdxsig', tdx_sign($serialized, $C['keyphrase']), $now + $session_length, '/', $C['domain']);
+}
 
 
 // Update session file
-$fp = fopen($session_file, 'w');
-flock($fp, LOCK_EX);
-fwrite($fp, $serialized);
-flock($fp, LOCK_UN);
-fclose($fp);
+tdx_session_write_file($session_file, $serialized);
 
 
 // Debug logging before redirect

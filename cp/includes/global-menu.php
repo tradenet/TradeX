@@ -1,8 +1,12 @@
 <?php
 global $C;
 
-if( !isset($C['base_url']) ):
+if( !isset($C['base_url']) || tracker_needs_setup() ):
 ?>
+<div class="message-warning" style="margin: 10px auto; width: 80%; text-align: center;">
+  The tracking passphrase has not been set, or in.php, out.php or image.php still hold the default one
+  (for example after a git pull). Visitor cookies are ignored until you save the Global Settings.
+</div>
 <script language="JavaScript" type="text/javascript">
 $(function()
 {

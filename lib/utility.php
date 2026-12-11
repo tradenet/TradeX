@@ -1888,7 +1888,7 @@ function get_config_defaults()
     $defaults['base_url'] = 'http://' . $_SERVER['HTTP_HOST'] . preg_replace('~/cp/.*~', '', $_SERVER['REQUEST_URI']);
     $defaults['cookie_domain'] = $domain;
     $defaults['cookie_path'] = preg_replace('~/cp/.*~', '', $_SERVER['REQUEST_URI']);
-    $defaults['keyphrase'] = md5(uniqid(mt_rand(), true));
+    $defaults['keyphrase'] = bin2hex(random_bytes(16));
     $defaults['email_address'] = 'webmaster@' . $domain;
     $defaults['email_name'] = $domain;
     $defaults['date_format'] = 'm-d-Y';
