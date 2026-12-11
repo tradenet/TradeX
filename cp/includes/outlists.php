@@ -138,7 +138,7 @@ function _outlist_table_row($trade, $total)
           <td class="ta-right" style="padding-right: 4px;">
             <?php echo $g_counter++; ?>
           </td>
-          <td class="ta-right"><?php echo $trade[0]; ?></td>
+          <td class="ta-right"><?php echo h($trade[0]); ?></td>
           <?php if( $trade[5] ): ?>
           <td style="padding: 0px;" class="ta-center">
             FORCE
@@ -152,7 +152,7 @@ function _outlist_table_row($trade, $total)
           </td>
           <?php endif; ?>
           <td class="ta-right">
-            <!--[<?php echo $trade[7]; ?>]-->
+            <!--[<?php echo h($trade[7]); ?>]-->
             <?php echo format_float_to_string($trade[1], 2); ?>
           </td>
         </tr>

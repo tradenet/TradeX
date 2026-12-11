@@ -147,6 +147,7 @@ function _xRegister()
     }
 
     $_REQUEST['domain'] = domain_from_url($_REQUEST['return_url'] ?? '');
+    $v->Register(preg_match('~^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$~', $_REQUEST['domain']) === 1, VT_IS_TRUE, "The 'URL to Send Traffic' field must use a plain host name");
 
     require_once 'dirdb.php';
     $db = new TradeDB();

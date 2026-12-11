@@ -224,7 +224,8 @@ if( $track_hit )
         list($session['c'], $session['cq']) = geoip_country($_SERVER['REMOTE_ADDR']);
 
         // Get system language
-        if( isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) && preg_match('~^([^,;]+)~', $_SERVER['HTTP_ACCEPT_LANGUAGE'], $matches) )
+        // Only keep well-formed language tags such as en or en-us
+        if( isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) && preg_match('~^\s*([a-z]{1,8}(?:-[a-z0-9]{1,8})*)\s*(?:[,;]|$)~i', $_SERVER['HTTP_ACCEPT_LANGUAGE'], $matches) )
         {
             $session['l'] = strtolower($matches[1]);
         }

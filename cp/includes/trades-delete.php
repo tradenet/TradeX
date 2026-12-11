@@ -15,7 +15,7 @@
 
                 <div style="border: 1px dotted #afafaf; max-height: 100px; overflow: auto; padding: 4px; margin: 5px;">
                   <?php foreach( $_REQUEST['domain'] as $domain ): ?>
-                  <span style="display: inline-block; width: 24%"><?php echo $domain; ?></span>
+                  <span style="display: inline-block; width: 24%"><?php echo h($domain); ?></span>
                   <?php endforeach; ?>
                 </div>
 
@@ -64,7 +64,7 @@
           </div>
 
           <input type="hidden" name="r" value="_xTradesDelete"/>
-          <input type="hidden" name="domain" value="<?php echo join(',', $_REQUEST['domain']); ?>"/>
+          <input type="hidden" name="domain" value="<?php echo h(join(',', $_REQUEST['domain'])); ?>"/>
         </form>
 
       </div>

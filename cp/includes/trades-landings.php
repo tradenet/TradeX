@@ -31,7 +31,7 @@
                     <?php echo $counter++; ?>
                   </td>
                   <td>
-                     <a href="<?php echo $url; ?>" target="_blank"><?php echo $url; ?></a>
+                     <a href="<?php echo h($url); ?>" target="_blank"><?php echo h($url); ?></a>
                   </td>
                   <td style="padding: 0px;" class="va-middle">
                     <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">

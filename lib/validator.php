@@ -222,7 +222,7 @@ class Validator
                         break;
 
                     case VT_VALID_HTTP_URL:
-                        $result = (preg_match('~^http(s)?://[\w-]+\.[\w-]+(\S+)?$~i', $v[VF_INPUT]) !== 0);
+                        $result = (preg_match('~^http(s)?://[\w-]+\.[\w-]+[^\s"\'<>`\\\\]*$~i', (string)$v[VF_INPUT]) === 1);
                         break;
 
                     case VT_VALID_TIME:

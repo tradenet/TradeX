@@ -86,7 +86,7 @@ $trades = $db->RetrieveAll('domain');
           <div class="selectable-checkboxes-header">Select By Category</div>
           <div class="selectable-checkboxes-container">
             <?php foreach( $categories as $category ): ?>
-            <span><input type="checkbox" name="category" value="<?php echo $category; ?>" /> <?php echo $category; ?></span>
+            <span><input type="checkbox" name="category" value="<?php echo h($category); ?>" /> <?php echo h($category); ?></span>
             <?php endforeach; ?>
           </div>
         </span>
@@ -95,7 +95,7 @@ $trades = $db->RetrieveAll('domain');
 
       <div id="select-trades" class="selectable-container">
         <?php foreach( $trades as $trade ): ?>
-        <span category=",<?php echo $trade['categories']; ?>," value="<?php echo $trade['domain']; ?>"><?php echo $trade['domain']; ?></span>
+        <span category=",<?php echo h($trade['categories']); ?>," value="<?php echo h($trade['domain']); ?>"><?php echo h($trade['domain']); ?></span>
         <?php endforeach; ?>
       </div>
 
@@ -125,7 +125,7 @@ $trades = $db->RetrieveAll('domain');
           <div class="selectable-checkboxes-header">Select By Category</div>
           <div class="selectable-checkboxes-container">
             <?php foreach( $values['categories'] as $category ): ?>
-            <span><input type="checkbox" name="category" value="<?php echo $category; ?>" /> <?php echo $category; ?></span>
+            <span><input type="checkbox" name="category" value="<?php echo h($category); ?>" /> <?php echo h($category); ?></span>
             <?php endforeach; ?>
           </div>
         </span>
@@ -148,7 +148,7 @@ $trades = $db->RetrieveAll('domain');
 
       <div id="select-sites" class="selectable-container">
         <?php foreach( $sites as $site ): ?>
-        <span category="<?php echo $site['category']; ?>" owner="<?php echo $site['owner']; ?>" value="<?php echo $site['domain']; ?>"><?php echo $site['domain']; ?></span>
+        <span category="<?php echo h($site['category']); ?>" owner="<?php echo h($site['owner']); ?>" value="<?php echo h($site['domain']); ?>"><?php echo h($site['domain']); ?></span>
         <?php endforeach; ?>
       </div>
 

@@ -256,7 +256,7 @@ function _stats_overall_table_row($so, $menu = 'trade-action-menu', $system = fa
     $status = isset($so->trade['status']) ? $so->trade['status'] : '';
     $status_lc = strtolower($status);
 ?>
-        <tr <?php if( !empty($so->trade['color']) ) echo 'style="background-color: ' . $so->trade['color'] . ';"'; ?> id="item-<?php echo $domain; ?>" class="ta-right">
+        <tr <?php if( !empty($so->trade['color']) ) echo 'style="background-color: ' . h($so->trade['color']) . ';"'; ?> id="item-<?php echo $domain; ?>" class="ta-right">
           <?php if( !empty($menu) ): ?>
           <td class="ta-center">
             <input type="checkbox" value="<?php echo $domain; ?>"/>
@@ -266,7 +266,7 @@ function _stats_overall_table_row($so, $menu = 'trade-action-menu', $system = fa
             <?php
             if( isset($so->trade['return_url']) ):
             ?>
-            <a href="<?php echo $so->trade['return_url']; ?>" target="_blank" class="trade-link fw-bold <?php echo $status_lc; ?>" title="<?php echo $domain; ?> - <?php echo $status; ?>"><?php echo $domain; ?></a>
+            <a href="<?php echo h($so->trade['return_url']); ?>" target="_blank" class="trade-link fw-bold <?php echo h($status_lc); ?>" title="<?php echo $domain; ?> - <?php echo h($status); ?>"><?php echo $domain; ?></a>
             <?php
             else:
                 echo '<b>' . $domain . '</b>';

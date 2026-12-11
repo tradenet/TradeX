@@ -3,11 +3,11 @@ require_once 'geoip-utility.php';
 include 'global-header.php';
 include 'global-menu.php';
 
-$_REQUEST['log'] = isset($_REQUEST['log']) ? $_REQUEST['log'] : 'In';
+$_REQUEST['log'] = isset($_REQUEST['log']) && in_array($_REQUEST['log'], array('In', 'Out', 'Clicks'), true) ? $_REQUEST['log'] : 'In';
 ?>
 
     <div class="centered-header">
-      Language Stats: <?php echo $_REQUEST['log']; ?> Last 24 Hours
+      Language Stats: <?php echo h($_REQUEST['log']); ?> Last 24 Hours
     </div>
 
     <div class="block-center fw-bold ta-center" style="width: 800px; font-size: 110%; margin-bottom: 10px;">
@@ -22,7 +22,7 @@ $_REQUEST['log'] = isset($_REQUEST['log']) ? $_REQUEST['log'] : 'In';
           <td style="width: 30px;"></td>
           <td class="ta-center">Language</td>
           <td class="ta-center" style="width: 100px;">% of Total</td>
-          <td class="ta-center" style="width: 70px;"><?php echo $_REQUEST['log']; ?></td>
+          <td class="ta-center" style="width: 70px;"><?php echo h($_REQUEST['log']); ?></td>
         </tr>
       </thead>
       <tbody>
@@ -38,7 +38,7 @@ $_REQUEST['log'] = isset($_REQUEST['log']) ? $_REQUEST['log'] : 'In';
           <td class="ta-right" style="padding-right: 4px;">
             <?php echo $counter++; ?>
           </td>
-          <td><?php echo $lang ?></td>
+          <td><?php echo h($lang); ?></td>
           <td style="padding: 0px;" class="va-middle">
             <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">
               <?php if( $percent >= 60 ) echo "<span>$percent%</span>"; ?>

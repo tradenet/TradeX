@@ -15,7 +15,7 @@
 
                 <div style="border: 1px dotted #afafaf; max-height: 100px; overflow: auto; padding: 4px; margin: 5px;">
                   <?php foreach( explode(',', $_REQUEST['domain']) as $domain ): ?>
-                  <span style="display: inline-block; width: 24%"><?php echo $domain; ?></span>
+                  <span style="display: inline-block; width: 24%"><?php echo h($domain); ?></span>
                   <?php endforeach; ?>
                 </div>
 
@@ -51,7 +51,7 @@
           </div>
 
           <input type="hidden" name="r" value="_xTradesEmail"/>
-          <input type="hidden" name="domain" value="<?php echo $_REQUEST['domain']; ?>"/>
+          <input type="hidden" name="domain" value="<?php echo h($_REQUEST['domain']); ?>"/>
         </form>
 
       </div>

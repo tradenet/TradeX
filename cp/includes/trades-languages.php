@@ -31,7 +31,7 @@
                     <?php echo $counter++; ?>
                   </td>
                   <td>
-                     <?php echo $lang; ?>
+                     <?php echo h($lang); ?>
                   </td>
                   <td style="padding: 0px;" class="va-middle">
                     <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">

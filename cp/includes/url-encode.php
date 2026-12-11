@@ -25,7 +25,7 @@
               <div class="field">
                 <label class="short">URLs:</label>
                 <span>
-                  <textarea name="urls" style="width: 700px; height: 200px;" wrap="off"><?php echo isset($_REQUEST['urls']) ? $_REQUEST['urls'] : ''; ?></textarea>
+                  <textarea name="urls" style="width: 700px; height: 200px;" wrap="off"><?php echo h(isset($_REQUEST['urls']) ? $_REQUEST['urls'] : ''); ?></textarea>
                 </span>
               </div>
 

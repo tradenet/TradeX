@@ -2624,6 +2624,12 @@ function string_format_lf($string, $format = STRING_LF_UNIX)
            preg_replace('~' . STRING_LF_WINDOWS . '|' . STRING_LF_MAC . '|' . STRING_LF_UNIX . '~', $format, $string);
 }
 
+// Escape a value for HTML text or a quoted attribute
+function h($value)
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 function string_htmlspecialchars($string)
 {
     if( $string === null )

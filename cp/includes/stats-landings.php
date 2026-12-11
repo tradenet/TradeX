@@ -2,7 +2,7 @@
 include 'global-header.php';
 include 'global-menu.php';
 
-$_REQUEST['log'] = isset($_REQUEST['log']) ? $_REQUEST['log'] : 'In';
+$_REQUEST['log'] = isset($_REQUEST['log']) && in_array($_REQUEST['log'], array('In'), true) ? $_REQUEST['log'] : 'In';
 ?>
 
     <div class="centered-header">
