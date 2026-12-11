@@ -220,7 +220,7 @@ function _xConfirmShow()
         $password = get_random_password();
 
         $db = new TradeDB();
-        $trade = $db->Update($confirm['domain'], array('status' => $defaults['status'], 'timestamp_autostop' => time(), 'password' => sha1($password)));
+        $trade = $db->Update($confirm['domain'], array('status' => $defaults['status'], 'timestamp_autostop' => time(), 'password' => tx_password_hash($password)));
         $trade['password'] = $password;
         $t->AssignByRef('g_trade', $trade);
 

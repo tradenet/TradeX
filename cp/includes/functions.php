@@ -32,9 +32,12 @@ define('CP_USERNAME_FIELD', 'cp_username');
 define('CP_PASSWORD_FIELD', 'cp_password');
 define('CP_SESSION_FIELD', 'cp_session');
 define('CP_COOKIE_NAME', 'tradexcp');
-define('CP_COOKIE_PATH', preg_replace('~/cp/.*~', '/cp/', $_SERVER['REQUEST_URI']));
-define('CP_COOKIE_DOMAIN', preg_replace('~^www\.~i', '', $_SERVER['HTTP_HOST']));
-define('CP_SESSION_DURATION', 7776000);
+define('CP_COOKIE_PATH', preg_replace('~/cp/.*~', '/cp/', parse_url($_SERVER['REQUEST_URI'] ?? '/cp/', PHP_URL_PATH) ?: '/cp/'));
+
+// A session ends after this many seconds without a request, and in any
+// case this long after login. Define either before this file to override.
+if( !defined('CP_SESSION_IDLE_TIMEOUT') ) define('CP_SESSION_IDLE_TIMEOUT', 14400);
+if( !defined('CP_SESSION_DURATION') ) define('CP_SESSION_DURATION', 604800);
 
 
 // Setup include path
@@ -50,17 +53,23 @@ function cp_authenticate($session = true)
 
     if( isset($_REQUEST[CP_USERNAME_FIELD]) )
     {
-        if( string_is_empty($_REQUEST[CP_USERNAME_FIELD]) )
+        $req_username = $_REQUEST[CP_USERNAME_FIELD];
+        $req_password = $_REQUEST[CP_PASSWORD_FIELD] ?? null;
+
+        if( !is_string($req_username) || string_is_empty($req_username) )
         {
             return 'The username field was left blank';
         }
 
-        if( string_is_empty($_REQUEST[CP_PASSWORD_FIELD]) )
+        if( !is_string($req_password) || string_is_empty($req_password) )
         {
             return 'The password field was left blank';
         }
 
-
+        if( login_throttled('cp') )
+        {
+            return 'Too many failed logins; please wait 15 minutes and try again';
+        }
 
         $parts = explode('|', file_first_line(FILE_CP_USER));
         if( count($parts) >= 2 )
@@ -72,8 +81,17 @@ function cp_authenticate($session = true)
             return 'Invalid user data file';
         }
 
-        if( $username == $_REQUEST[CP_USERNAME_FIELD] && $password == sha1($_REQUEST[CP_PASSWORD_FIELD]) )
+        $rehash = false;
+        if( hash_equals($username, $req_username) && tx_password_verify($req_password, $password, $rehash) )
         {
+            login_clear('cp');
+
+            // Upgrade a SHA-1 or outdated hash
+            if( $rehash && is_writable(FILE_CP_USER) )
+            {
+                file_write(FILE_CP_USER, $username . '|' . tx_password_hash($req_password));
+            }
+
             if( $session )
             {
                 cp_session_create($username);
@@ -81,6 +99,8 @@ function cp_authenticate($session = true)
 
             return true;
         }
+
+        login_failed('cp');
 
         return 'The supplied username/password combination is not valid';
     }
@@ -90,10 +110,37 @@ function cp_authenticate($session = true)
     }
 }
 
+// Parse the control panel cookie; returns array(username, session id) or null
+function cp_cookie_parse($cookie)
+{
+    if( !is_string($cookie) )
+    {
+        return null;
+    }
+
+    parse_str($cookie, $cookie_data);
+
+    $username = $cookie_data[CP_USERNAME_FIELD] ?? null;
+    $session = $cookie_data[CP_SESSION_FIELD] ?? null;
+
+    if( !is_string($username) || !is_string($session) || !preg_match('~^[0-9a-f]{40,64}$~', $session) )
+    {
+        return null;
+    }
+
+    return array($username, $session);
+}
+
 function cp_session_authenticate($cookie)
 {
-    parse_str($cookie, $cookie_data);
-    $filename = DIR_CP_SESSION . '/' . file_sanitize($cookie_data[CP_SESSION_FIELD]);
+    if( ($parsed = cp_cookie_parse($cookie)) === null )
+    {
+        cp_logout();
+        return 'Your control panel session has expired';
+    }
+
+    list($cookie_username, $cookie_session) = $parsed;
+    $filename = DIR_CP_SESSION . '/' . $cookie_session;
 
     if( file_exists($filename) && is_file($filename) )
     {
@@ -105,8 +152,26 @@ function cp_session_authenticate($cookie)
         }
         list($username, $session, $timestamp, $browser, $ip) = $parts;
 
-        if( $username == $cookie_data[CP_USERNAME_FIELD] && $browser == sha1($_SERVER['HTTP_USER_AGENT']) && $ip == $_SERVER['REMOTE_ADDR'] )
+        $now = time();
+        $last_seen = (int)@filemtime($filename);
+
+        if( $timestamp < $now - CP_SESSION_DURATION || $last_seen < $now - CP_SESSION_IDLE_TIMEOUT )
         {
+            cp_logout();
+            return 'Your control panel session has expired';
+        }
+
+        if( hash_equals($session, $cookie_session) &&
+            hash_equals($username, $cookie_username) &&
+            hash_equals($browser, sha1($_SERVER['HTTP_USER_AGENT'] ?? '')) &&
+            hash_equals($ip, $_SERVER['REMOTE_ADDR']) )
+        {
+            // Sliding idle timeout: the file's mtime is the last request time
+            if( $last_seen < $now - 60 )
+            {
+                @touch($filename);
+            }
+
             define('CP_LOGGED_IN_USERNAME', $username);
             return true;
         }
@@ -123,46 +188,65 @@ function cp_session_authenticate($cookie)
 
 function cp_session_create($username)
 {
-    $session = sha1(uniqid(rand(), true));
+    $session = bin2hex(random_bytes(32));
     $filename = DIR_CP_SESSION . '/' . $session;
 
     define('CP_LOGGED_IN_USERNAME', $username);
 
-    file_write($filename, "$username|$session|" . time() . "|" . sha1($_SERVER['HTTP_USER_AGENT']) . "|{$_SERVER['REMOTE_ADDR']}");
+    file_write($filename, "$username|$session|" . time() . "|" . sha1($_SERVER['HTTP_USER_AGENT'] ?? '') . "|{$_SERVER['REMOTE_ADDR']}");
 
-    setcookie(CP_COOKIE_NAME,
-              CP_USERNAME_FIELD . '=' . urlencode($username) . '&' . CP_SESSION_FIELD . '=' . urlencode($session),
-              0,
-              CP_COOKIE_PATH,
-              CP_COOKIE_DOMAIN);
+    cp_set_cookie(CP_USERNAME_FIELD . '=' . urlencode($username) . '&' . CP_SESSION_FIELD . '=' . urlencode($session), 0);
+}
+
+// Set (or with an expiry in the past, delete) the control panel cookie.
+// The cookie is host-only, HttpOnly, SameSite=Lax, and Secure over HTTPS.
+function cp_set_cookie($value, $expires)
+{
+    setcookie(CP_COOKIE_NAME, $value, array('expires' => $expires,
+                                            'path' => CP_COOKIE_PATH,
+                                            'secure' => is_https_request(),
+                                            'httponly' => true,
+                                            'samesite' => 'Lax'));
 }
 
 function cp_logout()
 {
-    parse_str($_COOKIE[CP_COOKIE_NAME], $cookie_data);
-    $filename = DIR_CP_SESSION . '/' . file_sanitize($cookie_data[CP_SESSION_FIELD]);
+    if( ($parsed = cp_cookie_parse($_COOKIE[CP_COOKIE_NAME] ?? null)) !== null )
+    {
+        file_delete(DIR_CP_SESSION . '/' . $parsed[1]);
+    }
 
-    file_delete($filename);
-    setcookie(CP_COOKIE_NAME, false, time() - CP_SESSION_DURATION, CP_COOKIE_PATH, CP_COOKIE_DOMAIN);
+    if( isset($_COOKIE[CP_COOKIE_NAME]) )
+    {
+        cp_set_cookie('', time() - 86400);
+    }
 }
 
 function cp_session_cleanup($clean_all = false)
 {
+    $now = time();
+
     foreach( dir_read_files(DIR_CP_SESSION) as $file )
     {
+        // Leave placeholder files such as .Empty_Directory.txt alone
+        if( !preg_match('~^[0-9a-f]{40,64}$~', $file) )
+        {
+            continue;
+        }
+
         $file = DIR_CP_SESSION . '/' . $file;
         $parts = explode('|', file_first_line($file));
-        
+
         // Delete malformed session files
         if( count($parts) < 5 )
         {
             file_delete($file);
             continue;
         }
-        
+
         list($username, $session, $timestamp, $browser, $ip) = $parts;
 
-        if( $clean_all || $timestamp < time() - CP_SESSION_DURATION )
+        if( $clean_all || $timestamp < $now - CP_SESSION_DURATION || (int)@filemtime($file) < $now - CP_SESSION_IDLE_TIMEOUT )
         {
             file_delete($file);
         }

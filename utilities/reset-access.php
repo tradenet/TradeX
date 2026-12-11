@@ -4,7 +4,7 @@ require_once 'includes/functions.php';
 require_once 'global-header.php';
 
 $password = get_random_password();
-file_write(FILE_CP_USER, 'administrator|' . sha1($password));
+file_write(FILE_CP_USER, 'administrator|' . tx_password_hash($password));
 cp_session_cleanup(true);
 ?>
 

@@ -2484,7 +2484,7 @@ function _xChangeLogin()
 
     $v->Register($_REQUEST['username'], VT_NOT_EMPTY, 'The Username field is required');
     $v->Register($_REQUEST['password'], VT_NOT_EMPTY, 'The Password field is required');
-    $v->Register(sha1($_REQUEST['old_password']), VT_EQUALS, 'The Old Password is invalid', $password);
+    $v->Register(tx_password_verify($_REQUEST['old_password'] ?? null, $password), VT_IS_TRUE, 'The Old Password is invalid');
     $v->Register($_REQUEST['username'] . $_REQUEST['password'], VT_NOT_CONTAINS, 'The | character is not allowed in your username or password', '|');
     $v->Register(FILE_CP_USER, VT_FILE_IS_WRITEABLE, 'The ' . FILE_CP_USER . ' file has incorrect permissions; change them to 666');
 
@@ -2494,7 +2494,7 @@ function _xChangeLogin()
                                    JSON_KEY_WARNINGS => $v->GetErrors()));
     }
 
-    file_write(FILE_CP_USER, $_REQUEST['username'] . '|' . sha1($_REQUEST['password']));
+    file_write(FILE_CP_USER, $_REQUEST['username'] . '|' . tx_password_hash($_REQUEST['password']));
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Control panel login has been successfully updated',
                         JSON_KEY_DIALOG => _xIncludeCapture('change-login.php')));

@@ -53,6 +53,9 @@ define('FILE_OUTLIST_SECONDARY', DIR_DATA . '/outlist_secondary');
 define('FILE_OUTLIST_FORCES', DIR_DATA . '/outlist_forces');
 define('FILE_REGISTER_CONFIRMS', DIR_DATA . '/register_confirms');
 define('FILE_PASSWORD_CONFIRMS', DIR_DATA . '/password_confirms');
+define('DIR_LOGIN_FAILURES', DIR_DATA . '/login_failures');
+define('LOGIN_MAX_FAILURES', 10);
+define('LOGIN_FAILURE_WINDOW', 900);
 define('FILE_NETWORK_SITES', DIR_DATA . '/network_sites');
 define('FILE_NETWORK_SITES_CACHE', DIR_DATA . '/network_sites_cache');
 define('FILE_NETWORK_SITES_VALUES', DIR_DATA . '/network_sites_values');
@@ -2026,31 +2029,33 @@ function get_date_range($input)
     return array($from, $to);
 }
 
-function get_random_password()
+function get_random_password($length = 14)
 {
-    // 1 symbol, 2 numbers, 3 uppercase, 4 lowercase
-    $lc_letters = array('a','b','c','d','e','f','g','h','i','j','k','m','n','p','q','r','s','t','u','v','w','x','y','z');
-    $uc_letters = array_map('strtoupper', $lc_letters);
-    $numbers = array(2,3,4,5,6,7,8,9);
-    $symbols = array('!','@','#','$','%','^','&','*','+','~','?');
+    // At least 1 symbol, 2 numbers, 3 uppercase and 4 lowercase, chosen with
+    // random_int(); look-alike characters (l, o, 0, 1) are left out
+    $lc_letters = 'abcdefghijkmnpqrstuvwxyz';
+    $uc_letters = strtoupper($lc_letters);
+    $numbers = '23456789';
+    $symbols = '!@#$%^&*+~?';
+    $all = $lc_letters . $uc_letters . $numbers . $symbols;
 
-    shuffle($lc_letters);
-    shuffle($uc_letters);
-    shuffle($numbers);
-    shuffle($symbols);
+    $pick = function($set) { return $set[random_int(0, strlen($set) - 1)]; };
 
-    $password = array(array_pop($symbols),
-                      array_pop($numbers),
-                      array_pop($numbers),
-                      array_pop($uc_letters),
-                      array_pop($uc_letters),
-                      array_pop($uc_letters),
-                      array_pop($lc_letters),
-                      array_pop($lc_letters),
-                      array_pop($lc_letters),
-                      array_pop($lc_letters));
+    $password = array($pick($symbols), $pick($numbers), $pick($numbers),
+                      $pick($uc_letters), $pick($uc_letters), $pick($uc_letters),
+                      $pick($lc_letters), $pick($lc_letters), $pick($lc_letters), $pick($lc_letters));
 
-    shuffle($password);
+    for( $i = count($password); $i < max(10, (int)$length); $i++ )
+    {
+        $password[] = $pick($all);
+    }
+
+    // Fisher-Yates shuffle with random_int()
+    for( $i = count($password) - 1; $i > 0; $i-- )
+    {
+        $j = random_int(0, $i);
+        list($password[$i], $password[$j]) = array($password[$j], $password[$i]);
+    }
 
     return join('', $password);
 }
@@ -2528,9 +2533,9 @@ function trade_prepare_data(&$data, $editing = false)
         $data['excludes'] = STRING_BLANK;
     }
 
-    if( !string_is_empty($data['password']) && strlen($data['password']) != 40 )
+    if( isset($data['password']) && is_string($data['password']) && !string_is_empty($data['password']) && !tx_password_is_hash($data['password']) )
     {
-        $data['password'] = sha1($data['password']);
+        $data['password'] = tx_password_hash($data['password']);
     }
     else if( $editing )
     {
@@ -2628,6 +2633,117 @@ function string_format_lf($string, $format = STRING_LF_UNIX)
 function h($value)
 {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function is_https_request()
+{
+    return (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ||
+           (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+}
+
+// Hash a control panel or trade password
+function tx_password_hash($password)
+{
+    return password_hash((string)$password, PASSWORD_DEFAULT);
+}
+
+// True if a stored value is already a password hash (bcrypt/argon2, or a
+// legacy unsalted SHA-1 hex digest)
+function tx_password_is_hash($value)
+{
+    return is_string($value) && (preg_match('~^[0-9a-f]{40}$~i', $value) === 1 || strpos($value, '$2y$') === 0 || strpos($value, '$argon2') === 0);
+}
+
+// Check a password against a stored hash. Legacy SHA-1 hashes are still
+// accepted; $rehash is set when the stored hash should be replaced.
+function tx_password_verify($password, $stored, &$rehash = null)
+{
+    $rehash = false;
+
+    if( !is_string($password) || !is_string($stored) || $stored === '' )
+    {
+        return false;
+    }
+
+    if( preg_match('~^[0-9a-f]{40}$~i', $stored) )
+    {
+        $rehash = true;
+        return hash_equals(strtolower($stored), sha1($password));
+    }
+
+    if( password_verify($password, $stored) )
+    {
+        $rehash = password_needs_rehash($stored, PASSWORD_DEFAULT);
+        return true;
+    }
+
+    return false;
+}
+
+// Failed-login limiting: at most LOGIN_MAX_FAILURES failures per IP address
+// and scope ('cp', 'trade') within LOGIN_FAILURE_WINDOW seconds (the
+// constants are defined at the top of this file).
+function login_failure_file($scope)
+{
+    return DIR_LOGIN_FAILURES . '/' . preg_replace('~[^a-z]~', '', $scope) . '-' . sha1($_SERVER['REMOTE_ADDR'] ?? '');
+}
+
+function login_failures($scope)
+{
+    $file = login_failure_file($scope);
+
+    if( !is_file($file) )
+    {
+        return array();
+    }
+
+    $cutoff = time() - LOGIN_FAILURE_WINDOW;
+    $times = array();
+
+    foreach( explode(',', trim((string)@file_get_contents($file))) as $time )
+    {
+        if( ctype_digit($time) && (int)$time > $cutoff )
+        {
+            $times[] = (int)$time;
+        }
+    }
+
+    return $times;
+}
+
+function login_throttled($scope)
+{
+    return count(login_failures($scope)) >= LOGIN_MAX_FAILURES;
+}
+
+function login_failed($scope)
+{
+    if( !is_dir(DIR_LOGIN_FAILURES) )
+    {
+        @mkdir(DIR_LOGIN_FAILURES, 0777, true);
+    }
+
+    $times = login_failures($scope);
+    $times[] = time();
+
+    @file_put_contents(login_failure_file($scope), join(',', array_slice($times, -LOGIN_MAX_FAILURES)), LOCK_EX);
+
+    // Remove stale counter files now and then
+    if( mt_rand(1, 50) == 1 )
+    {
+        foreach( (array)glob(DIR_LOGIN_FAILURES . '/*') as $file )
+        {
+            if( is_file($file) && filemtime($file) < time() - LOGIN_FAILURE_WINDOW )
+            {
+                @unlink($file);
+            }
+        }
+    }
+}
+
+function login_clear($scope)
+{
+    @unlink(login_failure_file($scope));
 }
 
 function string_htmlspecialchars($string)
