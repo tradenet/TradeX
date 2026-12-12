@@ -110,7 +110,6 @@ endif;
             <a href="_xSavedLinkToplistsBuildAll" class="xhr">Build All Saved Link Toplists</a>
             <a href="_xUrlEncodeShow" class="dialog">URL Encode/Decode</a>
             <a href="_xTradesExportShow" class="dialog">Export Trades</a>
-            <a href="index.php?r=_xUpdateShow">Check For Update</a>
           </div>
         </span>
 

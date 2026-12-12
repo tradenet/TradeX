@@ -57,11 +57,6 @@ function _xIndexShow()
     _xStatsOverallShow();
 }
 
-function _xUpdateShow()
-{
-    include 'update.php';
-}
-
 function _xSkimSchemesShow()
 {
     include 'skim-schemes.php';

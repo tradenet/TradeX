@@ -19,7 +19,6 @@
 
 define('LIC_DOMAIN', 'Any');
 define('LIC_USERNAME', '');
-define('LIC_KEY', '');
 define('LIC_POWERED', false);
 
 
@@ -132,7 +131,6 @@ define('RECORD_SIZE_STATS', STATS_PER_RECORD * 4);
 
 
 // Misc
-define('URL_DOWNLOAD', 'http://www.jmbsoft.com/download-tradex.php');
 define('TOPLIST_SOURCE_FILE', 'File');
 define('TOPLIST_SOURCE_TEMPLATE', 'Template');
 define('SKIM_SCHEME_DEFAULT', 'default');
