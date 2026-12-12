@@ -1680,7 +1680,10 @@ function _xGlobalSettingsSave()
     // Values that are written into in.php/out.php or run through the shell
     $v->Register(preg_match('~^\.?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$~i', (string)($_REQUEST['cookie_domain'] ?? '')) === 1, VT_IS_TRUE, "The 'Cookie Domain' field must be a host name");
     $v->Register($_REQUEST['base_url'] ?? '', VT_VALID_HTTP_URL, "The 'TradeX URL' field must be a valid HTTP URL");
-    $v->Register($_REQUEST['trades_satisfied_url'] ?? '', VT_VALID_HTTP_URL, "The 'Trades Satisified URL' field must be a valid HTTP URL");
+    if( !string_is_empty($_REQUEST['trades_satisfied_url'] ?? '') )
+    {
+        $v->Register($_REQUEST['trades_satisfied_url'], VT_VALID_HTTP_URL, "The 'Trades Satisified URL' field must be a valid HTTP URL");
+    }
     foreach( array('distrib_forces' => 'Forces', 'distrib_main' => 'Main', 'distrib_primary' => 'Primary Bonus', 'distrib_secondary' => 'Secondary Bonus', 'count_clicks' => 'Count Clicks') as $field => $label )
     {
         $v->Register(ctype_digit((string)($_REQUEST[$field] ?? '')), VT_IS_TRUE, "The '$label' field must be a whole number");
