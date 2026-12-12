@@ -1810,27 +1810,26 @@ function build_all_saved_links_toplists()
 
 
 
+// Name servers of a domain, or of its closest parent domain that has NS
+// records, as a comma-separated list (used by the 'dns' blacklist type)
+function get_dns($domain)
 {
-    // TODO: Only execute if dig and shell_exec are available
-    return;
-
     $nameservers = array();
-    $found = false;
 
-    while( substr_count($domain, '.') >= 1 )
+    while( is_string($domain) && substr_count($domain, '.') >= 1 )
     {
-        $output = shell_exec("dig $domain NS +nocmd +nostats +noquestion +nocomment");
+        $records = @dns_get_record($domain, DNS_NS);
 
-        foreach( explode("\n", $output) as $line )
+        if( !empty($records) )
         {
-            if( preg_match('~NS\s+([^\s]+)$~i', $line, $matches) )
+            foreach( $records as $record )
             {
-                $nameservers[] = preg_replace('~\.$~', '', $matches[1]);
+                if( !empty($record['target']) )
+                {
+                    $nameservers[] = strtolower(rtrim($record['target'], '.'));
+                }
             }
-        }
 
-        if( $found )
-        {
             break;
         }
 
@@ -1842,14 +1841,14 @@ function build_all_saved_links_toplists()
 
 function check_blacklist($trade)
 {
-    $checks = array('content' => $trade['content'],
-                    'word' => $trade['site_name'] . ' ' . $trade['site_description'],
-                    'dns' => get_dns($trade['domain']),
-                    'domain' => $trade['domain'],
-                    'email' => $trade['email'],
-                    'header' => $trade['header'],
-                    'server_ip' => $trade['server_ip'],
-                    'user_ip' => $_SERVER['REMOTE_ADDR']);
+    $checks = array('content' => $trade['content'] ?? '',
+                    'word' => ($trade['site_name'] ?? '') . ' ' . ($trade['site_description'] ?? ''),
+                    'dns' => get_dns($trade['domain'] ?? ''),
+                    'domain' => $trade['domain'] ?? '',
+                    'email' => $trade['email'] ?? '',
+                    'header' => $trade['header'] ?? '',
+                    'server_ip' => $trade['server_ip'] ?? '',
+                    'user_ip' => $_SERVER['REMOTE_ADDR'] ?? '');
 
     foreach( dir_read_files(DIR_BLACKLIST) as $file )
     {
@@ -1962,6 +1961,20 @@ function get_config_defaults()
     $defaults['thumb_resize_width'] = '120';
     $defaults['thumb_resize_height'] = '160';
     $defaults['thumb_trigger_strings'] = 'thumbs/,tn/,thumbnails/';
+    $defaults['dec_point'] = '.';
+    $defaults['thousands_sep'] = ',';
+    $defaults['sendmail_path'] = '';
+    $defaults['smtp_hostname'] = '';
+    $defaults['smtp_port'] = '';
+    $defaults['smtp_username'] = '';
+    $defaults['smtp_password'] = '';
+    $defaults['flag_smtp_ssl'] = 0;
+    $defaults['flag_allow_select_category'] = 0;
+    $defaults['flag_register_email_user'] = 0;
+    $defaults['flag_register_email_admin'] = 0;
+    $defaults['flag_filter_no_image'] = 0;
+    $defaults['flag_reactivate_autostopped'] = 0;
+    $defaults['trades_satisfied_url'] = '';
 
     $C = array_merge($defaults, $C);
 }
@@ -2625,7 +2638,7 @@ function string_is_empty($string)
         return false;
     }
 
-    return preg_match('~^\s*$~s', $string) == 1;
+    return preg_match('~^\s*$~s', (string)$string) == 1;
 }
 
 function string_format_lf($string, $format = STRING_LF_UNIX)
