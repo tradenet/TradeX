@@ -1203,7 +1203,7 @@ function stats_minute_update($now, $last, $n_date, $l_date)
         {
             require_once 'http.php';
             $http = new HTTP();
-            $http->GET("{$C['base_url']}/cp/index.php?r=btl");
+            $http->GET("{$C['base_url']}/cp/index.php?r=btl&k=" . toplist_build_token());
         }
     }
 }
@@ -1449,6 +1449,18 @@ function toplist_delete($toplist_ids)
     {
         $db->Delete($toplist_id);
     }
+}
+
+// Token that lets the stats update ask cp/index.php?r=btl to rebuild the
+// toplists without logging in. Empty (no HTTP rebuilds) until the
+// passphrase is set.
+function toplist_build_token()
+{
+    global $C;
+
+    require_once 'tracker.php';
+
+    return tdx_key_ok($C['keyphrase'] ?? null) ? hash_hmac('sha256', 'build-toplists', $C['keyphrase']) : '';
 }
 
 function build_all_toplists()
