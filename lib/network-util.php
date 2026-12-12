@@ -31,9 +31,42 @@ define('NETWORK_SYNC_NETWORK_SITES', 'network-sites');
 define('NETWORK_FNC_GET_STATS', '_xStatsGet');
 define('NETWORK_FNC_SYNC', '_xSync');
 
+// Network responses and sync data are JSON, never PHP serialize(), so a
+// peer cannot inject objects
 function network_success($data)
 {
-    echo NETWORK_SUCCESS . serialize($data);
+    echo NETWORK_SUCCESS . json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+// Build a StatsOverall from a peer's JSON stats response, copying only
+// numeric values into properties the class already has
+function network_stats_from_response($response, $domain)
+{
+    require_once 'stats.php';
+
+    $data = json_decode((string)$response, true);
+    if( !is_array($data) )
+    {
+        return null;
+    }
+
+    $so = new StatsOverall(array('domain' => $domain));
+    foreach( get_object_vars($so) as $property => $value )
+    {
+        if( $property != 'trade' && isset($data[$property]) && is_numeric($data[$property]) )
+        {
+            $so->$property = $data[$property] + 0;
+        }
+    }
+
+    return $so;
+}
+
+// Peers are reached only over HTTPS: the request carries the peer's
+// control panel login
+function network_url_ok($url)
+{
+    return is_string($url) && preg_match('~^https://[^/\s]+/~i', $url) === 1;
 }
 
 
@@ -44,7 +77,7 @@ class NetworkRequest
     var $post_data;
     var $error;
 
-    function NetworkRequest($site, $fnc, $extra_post = array())
+    function __construct($site, $fnc, $extra_post = array())
     {
         $this->url = $site['url'] . NETWORK_SCRIPT;
         $this->post_data = array_merge(array('cp_username' => $site['username'],
@@ -57,8 +90,15 @@ class NetworkRequest
     {
         require_once 'http.php';
 
+        if( !network_url_ok($this->url) )
+        {
+            $this->error = 'The site\'s control panel URL must start with https://';
+            return false;
+        }
+
         $http = new HTTP();
 
+        // Error text is shown in the control panel as HTML
         if( $http->POST($this->url, $this->post_data) )
         {
             if( strpos($http->body, NETWORK_SUCCESS) === 0 )
@@ -67,13 +107,13 @@ class NetworkRequest
             }
             else
             {
-                $this->error = substr(strip_tags($http->body), 0, 100);
+                $this->error = h(substr(strip_tags((string)$http->body), 0, 100));
                 return false;
             }
         }
         else
         {
-            $this->error = $http->error;
+            $this->error = h($http->error);
             return false;
         }
     }

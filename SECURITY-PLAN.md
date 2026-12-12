@@ -2,6 +2,7 @@
 
 **Prepared:** 2026-12-11
 **Phase 1 completed:** 2026-12-11 on branch `security-phase1`
+**Phase 2 completed:** 2026-12-12 on branch `security-phase2`
 **Codebase:** `/home/gordon/TradeX`
 **Scope:** Security review of the PHP 8 port (flat-file storage, no database) as of commit `f9e4bca`
 **Companions:** `TGPX-Phoenix/SECURITY-PLAN.md` and `LinkX/SECURITY-PLAN.md`. TradeX shares the JMB template compiler and control-panel style, but stores everything in files under `data/`, so many issues differ.
@@ -37,12 +38,12 @@
 | 3 | HIGH | 1 | ✅ | Shipped default passphrase, `unserialize()` of visitor cookies, and forged sessions reaching file paths | `in.php`, `out.php`, `image.php`, `cp/includes/functions.php` |
 | 4 | HIGH | 1 | ✅ | Control-panel login: unsalted SHA-1, no rate limit, weak session IDs, cookie flags missing, 90-day sessions | `cp/includes/functions.php`, `cp/xhr.php`, `utilities/reset-access.php` |
 | 5 | HIGH | 1 | ✅ | Secrets in `data/` and `logs/` protected only by Apache 2.2 `.htaccess`; open on nginx | `data/`, `logs/`, `README.md` |
-| 6 | HIGH | 2 | ⬜ | No CSRF protection; every handler accepts GET; `write_config()` writes PHP code from request data; shell and file-path sinks in the control panel | `cp/xhr.php`, `cp/index.php`, `cp/includes/functions.php`, `lib/utility.php` |
-| 7 | MEDIUM | 2 | ⬜ | `register.php`: SSRF with an error oracle, and mass assignment of trade fields | `register.php`, `lib/http.php`, `lib/utility.php` |
-| 8 | MEDIUM | 2 | ⬜ | Path traversal through flat-file record IDs (`savedlinks.php?links=../cp_user` works) | `lib/dirdb.php`, `savedlinks.php`, `trade-stats.php`, `cp/xhr.php` |
-| 9 | MEDIUM | 2 | ⬜ | Network sync: peer admin passwords stored in plain text, `unserialize()` of peer responses, client broken on PHP 8 | `lib/network-util.php`, `cp/network.php`, `cp/xhr.php`, `lib/utility.php` |
-| 10 | MEDIUM | 2 | ⬜ | Auto-update downloads over plain HTTP from `jmbsoft.com` and unpacks files anywhere | `cp/xhr.php`, `lib/utility.php` |
-| 11 | MEDIUM | 2 | ⬜ | Open redirect through `out.php?u=` | `out.php` |
+| 6 | HIGH | 2 | ✅ | No CSRF protection; every handler accepts GET; `write_config()` writes PHP code from request data; shell and file-path sinks in the control panel | `cp/xhr.php`, `cp/index.php`, `cp/includes/functions.php`, `lib/utility.php` |
+| 7 | MEDIUM | 2 | ✅ | `register.php`: SSRF with an error oracle, and mass assignment of trade fields | `register.php`, `lib/http.php`, `lib/utility.php` |
+| 8 | MEDIUM | 2 | ✅ | Path traversal through flat-file record IDs (`savedlinks.php?links=../cp_user` works) | `lib/dirdb.php`, `savedlinks.php`, `trade-stats.php`, `cp/xhr.php` |
+| 9 | MEDIUM | 2 | ✅ | Network sync: peer admin passwords stored in plain text, `unserialize()` of peer responses, client broken on PHP 8 | `lib/network-util.php`, `cp/network.php`, `cp/xhr.php`, `lib/utility.php` |
+| 10 | MEDIUM | 2 | ✅ | Auto-update downloads over plain HTTP from `jmbsoft.com` and unpacks files anywhere | `cp/xhr.php`, `lib/utility.php` |
+| 11 | MEDIUM | 2 | ✅ | Open redirect through `out.php?u=` | `out.php` |
 | 12 | MEDIUM | 3 | ⬜ | Unauthenticated `cp/index.php?r=btl` rebuilds every toplist | `cp/index.php` |
 | 13 | LOW | 3 | ⬜ | Error output and logging: `display_errors` on, paths shown in the control panel, `out.php` writes a debug log of every click | `lib/global.php`, `out.php` |
 | 14 | LOW | 3 | ⬜ | Deployment hygiene: self-modifying `in.php`/`out.php`/`image.php` (mode 666), live data tracked in git, utilities in the web root, `test-*.php` files | repo root, `utilities/`, `.gitignore` |
@@ -274,6 +275,25 @@ that into code execution or file writes:
 - Validate `magick_mogrify_path` as an existing executable file named `mogrify` or `magick`, and pass it through `escapeshellcmd()`; whitelist `magick_mogrify_options` characters.
 - Restrict toplist `outfile` to a configured output directory and to `.html`, `.htm`, `.txt`, `.js` or `.shtml`.
 
+**Done:**
+- `cp/xhr.php` accepts only POST requests that carry the session's CSRF token, in an `X-CSRF-Token` header or a `csrf_token` field. The token is `hash_hmac('sha256', session_id, 'tradex-csrf')`. It is published in a `<meta>` tag, and `cp/js/csrf.js` adds it to every same-origin jQuery AJAX request. All control panel forms post through `ajaxForm` (XHR), none uploads files, and nothing calls `window.open`, so hidden form fields were not needed. The network-login form is re-pointed at other sites, so it is deliberately left alone.
+- `cp/index.php` only shows pages. Its one action, logout, now needs the token, and the menu link carries it. `btl` is Issue 12.
+- `cp/network.php` ignores the control panel cookie and requires a POSTed username and password.
+- `write_config()` keeps only keys matching `^[a-z0-9_]{1,64}$` with scalar values, writes them with `var_export()`, and writes `lib/config.php` under `flock()`. It also drops `r`, `csrf_token` and the login fields. The settings blocks in `in.php`, `out.php` and `image.php` are built with `var_export()` and replaced with `preg_replace_callback()`, so `$` and `\` in values stay literal.
+- Global Settings also validates the cookie domain (host name), the TradeX and Trades Satisfied URLs, the whole-number distribution and click fields, Fast Click, and the mogrify path and options.
+- The mogrify path must be an absolute path ending in `/mogrify`, or `/magick` followed by ` mogrify`, with no `..`. It is quoted with `escapeshellarg()` (the plan said `escapeshellcmd()`; quoting the path is stricter). It is checked for its shape, not for whether the file exists. Mogrify options are limited to letters, digits, spaces and `+ - " * . % : # , = /`. `_xMogrifyTest`, `check_image_resizer()` and `resize_thumb()` all check both.
+- Toplist output files must end in `.html`, `.htm`, `.shtml`, `.txt`, `.js`, `.xml` or `.inc`, may not be dot-files, and may not be written inside `data`, `lib`, `logs`, `cp`, `utilities`, `templates` or `assets`. Adding or editing a toplist checks this, and so do `build_toplist()` and `build_saved_links_toplist()`. This is an extension rule plus a list of forbidden folders, not the single configured output folder the plan suggested.
+- `cp_exec()` takes only a bare `_x` name. It used to accept `r=_xName(arg1,arg2)` and pass the text as arguments, including to `_xIncludeCapture($file)`. Unknown names run the default function instead of calling `trigger_error(E_USER_ERROR)`, which PHP 8.4 deprecates and which printed the server path.
+- Template saving still accepts `{php}`. With CSRF fixed, only the administrator can save templates, which is the intended design.
+
+Tested on a scratch copy (`t6_http`, 32 checks; `csrf.js` in Node with stub jQuery, 6 checks):
+- POST without the token, GET with it, a wrong token, an array token and another session's token are all refused. The header and the field are both accepted.
+- `network.php` refuses cookie-only and GET requests, and works with a POSTed login.
+- A settings key of `x'];file_put_contents('pwned','1');//` is dropped and nothing runs. A site name with `'`, `$`, `\` and `"` round-trips. Hostile cookie-domain and satisfied-URL values are refused, or stored as literals when `write_config()` is called directly. `config.php` and the three tracker scripts still lint.
+- Shell metacharacters in the mogrify path or options are refused and no command runs. The path and option rules were checked directly.
+- A `.php` toplist output is refused when added and when built.
+- `csrf.js` adds the header for relative and same-origin URLs, and never for other hosts, protocol-relative URLs or `http://` downgrades.
+
 ---
 
 ## Issue 7 — MEDIUM: `register.php` SSRF and Mass Assignment
@@ -294,6 +314,24 @@ without validation.
 - Add `HTTP::CheckTarget()` as in LinkX: only `http`/`https`, only ports 80 and 443 (or a configured list), resolve once, reject non-public IPs (`FILTER_FLAG_GLOBAL_RANGE`), pin the resolved IP, and re-check every redirect. Show a generic "could not be reached" message.
 - Build the trade record in `register.php` from an explicit allowlist (`return_url`, `email`, `site_name`, `site_description`, `category`, `icq`, `nickname`, `banner`) plus the defaults.
 
+**Done:**
+- `HTTP` has a `restrict_targets` setting. When it is on, only `http`/`https` URLs on ports 80 or 443 are fetched. The host must be a host name whose every IPv4 address is public (`FILTER_FLAG_GLOBAL_RANGE`). The request connects to the address that was checked, so a second DNS answer cannot swap it, and every redirect is checked again. A refused target gets one generic message. `register.php` (return and banner URLs) and `grab_thumbs()` use it. Network sync and the toplist self-request use admin-set URLs and are not restricted.
+- Responses are capped at 4 MiB, and `grab_thumbs()` tries at most 50 candidate images per page.
+- Connections go through `stream_socket_client()` with `peer_name` set to the host name. Before this, HTTPS connected to `ssl://<ip>`, so certificate checks compared the certificate against the IP and no `https://` URL could be fetched. IP-literal URLs, which were reported as "could not resolve", also work now.
+- `register.php` builds the trade from the sign-up fields (`return_url`, `email`, `site_name`, `site_description`, `icq`, `nickname`, `banner`) and the values it works out (`domain`, `server_ip`, `dns`, `header`, `content`, `categories`), then the new trade defaults. Form fields must be strings. Registration confirmation codes come from `random_bytes()`.
+- Found while testing: every sign-up crashed before the trade was saved, so this port's registration had never worked:
+  - `get_dns()` had lost its `function` line (the stray block in Issue 15). It is restored, using `dns_get_record()` instead of `dig` through the shell.
+  - `check_blacklist()` read `header`/`content`, which are only set after a successful fetch.
+  - `string_is_empty(null)` passed null to `preg_match()`.
+  - `register.php` and its templates read flags that `get_config_defaults()` never set. Those settings now have defaults, and the flags are read with `empty()`.
+
+Tested (`t7_http`, 16 checks, with real DNS and network):
+- `CheckTarget()` refuses loopback (`localtest.me`, `127.0.0.1`), private and metadata addresses, other ports and other schemes, and allows `example.com` on 80 and 443.
+- A restricted GET refuses loopback and fetches `https://example.com/` with a verified certificate. Unrestricted requests behave as before.
+- A redirect hop to `127.0.0.1` is refused, and the size cap works.
+- `register.php` refuses loopback and metadata return URLs and a loopback banner URL, and handles array input.
+- A registration that also posted `grabber_url`, `trade_weight`, `force_instant`, `notes`, `push_to`, `status` and `password` stored none of them. It stored the form fields and a bcrypt hash of the generated password, which matches the password shown on the confirmation page.
+
 ---
 
 ## Issue 8 — MEDIUM: Path Traversal through Flat-File IDs
@@ -309,6 +347,22 @@ request values straight in:
 
 Validate IDs in `DirDB` itself: reject anything that is not `^[A-Za-z0-9._-]{1,255}$` or that starts with a dot, and
 apply the same rule in `TextDB` and in the skim-scheme handlers. `savedlinks.php` should also cap the number of IDs.
+
+**Done:**
+- `DirDB::ValidId()` accepts letters, digits, dot, dash and underscore, at most 255 characters, not starting with a dot. `Retrieve`, `Exists`, `Add`, `Update`, `Delete` and `ChangePrimaryKey` refuse any other ID, and `Update` no longer writes a record that does not exist.
+- `trade_add()` and `trade_delete()` skip invalid domains. Adding or editing a trade in the control panel requires a plain host name.
+- The skim-scheme save, delete, bulk-delete and dynamic-rule handlers, and the dynamic-rules view, accept only valid scheme names that exist. `out.php` already cleans scheme names.
+- `StatsHistory` returns empty stats for an invalid trade name. The per-trade log readers already used `file_sanitize()`.
+- `savedlinks.php` takes one string of at most 100 distinct IDs.
+- `TextDB` keeps each table in a single file, so its IDs never become paths. Only the skim-scheme callers that set `db_file` needed the rule.
+
+Tested (`t8_http`, 17 checks):
+- The ID rule was checked directly, including `..`, `/`, `\`, NUL, newlines, 256 characters and non-ASCII.
+- `../cp_user` and `../../lib/x.php` are refused by every `DirDB` method, and nothing is written, renamed or deleted.
+- `savedlinks.php?links=../cp_user` no longer prints `administrator`. A valid link still works, and 5,000 IDs with duplicates are capped and de-duplicated.
+- `trade-stats.php` login with `../cp_user` is refused.
+- Hostile scheme names in all four handlers are refused, and `data/cp_user` and `lib/config.php` are unchanged. Adding, saving and deleting a real scheme still works.
+- Stats history with `../../lib/x` and with a real trade.
 
 ---
 
@@ -326,6 +380,30 @@ apply the same rule in `TextDB` and in the skim-scheme handlers. `savedlinks.php
 - Use a per-peer random API key instead of the peer's admin password; store only that key.
 - Validate synced file names with the Issue 8 rule.
 
+**Done:**
+- `NetworkRequest`'s constructor is `__construct()`.
+- Stats responses and sync data are JSON:
+  - Peer stats are copied into a new `StatsOverall`, numbers only, into properties the class already has.
+  - `network.php` decodes sync data with `json_decode()`.
+  - Local network caches are unserialized with an allowed-classes list.
+- Peers must use `https://` control panel URLs. Adding or editing a site requires it, and `NetworkRequest` refuses other URLs. With the certificate fix in Issue 7, peer certificates are verified against the host name.
+- `network.php` writes only these:
+  - the eight known blacklist files
+  - valid, complete skim-scheme sets
+  - trades with valid domains
+  - network sites with valid domains and `https://` URLs
+  - string values for the text files
+- Peer error text is HTML-escaped before the control panel shows it.
+- **Not done:** the per-peer API key. Peers still store and send each other's control panel passwords (now only over HTTPS). Replacing them needs a key exchange in both control panels, so it is left as follow-up work.
+- Both sites must run this version. An older peer gets an "unknown format" error instead of unsafe data.
+
+Tested (`t9_http`, 16 checks) with two scratch sites. Site B ran behind nginx with TLS and a self-signed certificate that site A trusted through `openssl.cafile`:
+- An `http://` peer is refused. An `https://` peer is added, and its stats are fetched over verified TLS.
+- A sync of categories, skim schemes, a trade and the word blacklist arrived on site B.
+- Hostile sync data sent straight to `network.php` wrote nothing outside its folders and stored no `http://` site. That data included `../` blacklist names, a `../../lib/pwn2.php` scheme, a `../../lib/pwn3.php` trade, an `http://` site and non-string categories.
+- `serialize()` sync data and a wrong password are refused.
+- A serialized object in a stats response is rejected without instantiating anything. Stats values that are not numbers are dropped.
+
 ---
 
 ## Issue 10 — MEDIUM: Insecure Auto-Update
@@ -339,6 +417,13 @@ or the network path can push code. The `' + $http->error` on line 153 is also a 
 
 Remove the update functions, `cp/includes/update.php` and the menu entry. This fork is updated with `git pull`.
 
+**Done:**
+- Removed `_xUpdateGetInstaller`, `_xUpdateExtractInstaller`, `cp/includes/update.php`, the **Check For Update** menu entry, the `_xUpdateShow` view, and the `LIC_KEY` and `URL_DOWNLOAD` constants.
+- The update page also embedded a third-party site (`unofficialjmbsupport.com`) in an iframe inside the control panel. That is gone too.
+- `_xPatch` (rewrites config, recompiles templates) is harmless and stays.
+
+Tested: no references remain, all PHP lints, the menu loads, and `r=_xUpdateGetInstaller` returns the normal unknown-function error.
+
 ---
 
 ## Issue 11 — MEDIUM: Open Redirect through `out.php?u=`
@@ -348,6 +433,18 @@ Remove the update functions, `cp/includes/update.php` and the menu entry. This f
 ### Fix
 
 Add an optional setting, off by default: when on, `u` must be signed (`&us=` HMAC of the URL with the passphrase; the link generator and saved links add it) or its host must be in an allowlist. Also stop rewriting `http://` to `https://` anywhere in the string (it changes query strings too), and only upgrade the scheme.
+
+**Done:**
+- Links that TradeX makes carry `us=`, an HMAC-SHA256 of the `u` value keyed with the passphrase and truncated to 128 bits. That covers the link generator, `savedlinks.php` and saved-link toplists (`tdx_url_param()` in `lib/tracker.php`).
+- A new Global Settings checkbox, **Only redirect to content URLs in links made by TradeX**, is off by default. When it is on, `out.php` ignores a `u` without a valid `us=` and uses its normal destination (the trade, or the Trades Satisfied URL). No host allowlist was added.
+- `http://` becomes `https://` only at the start of the URL. Query strings are left alone.
+- Found while testing: base64 `u` values were not URL-encoded, so a `+` arrived as a space and the link broke. They are URL-encoded now.
+- Changing the passphrase invalidates signatures on links already pasted into pages.
+
+Tested (`t11_http`, 16 checks):
+- With the setting off, an unsigned `u` is followed as before, and only the scheme is upgraded.
+- With it on, these are refused: an unsigned `u`, a wrong signature, another URL's signature, an array `u`, and an unsigned `u` alongside `t=`.
+- A signed `u` is followed, and generated links (urlencode and base64, including `+`) and saved links lead to the exact URL.
 
 ---
 
@@ -387,17 +484,23 @@ Turn `display_errors` off, log details only, and escape what is shown. Remove th
 
 ## Issue 15 — LOW: Smaller Items
 
-- Trade sign-up and password-reset confirmation IDs are `md5(uniqid(rand(), true))`; use `bin2hex(random_bytes(16))`.
+- Trade sign-up and password-reset confirmation IDs are `md5(uniqid(rand(), true))`; use `bin2hex(random_bytes(16))`. *(Sign-up fixed in Phase 2; the password reset in `trade-stats.php` and the captcha session in `lib/captcha.php` remain.)*
 - `_xTradesExport` uses `preg_replace('…~e')`. The `/e` modifier was removed in PHP 7, so export is broken; use `preg_replace_callback()`.
-- `lib/utility.php:1800` has a bare `{ return; … }` block. The `function` line of the old nameserver lookup was lost, so the block runs (and returns) when `utility.php` is included. It is harmless today because only function declarations follow, but it should be either restored as a function or deleted. It also contains `shell_exec("dig $domain …")` with no escaping.
+- `lib/utility.php:1800` has a bare `{ return; … }` block. The `function` line of the old nameserver lookup was lost, so the block runs (and returns) when `utility.php` is included. It is harmless today because only function declarations follow, but it should be either restored as a function or deleted. It also contains `shell_exec("dig $domain …")` with no escaping. *(Fixed in Phase 2: the block was the body of `get_dns()`, whose absence crashed every trade sign-up. It is restored with `dns_get_record()`; see Issue 7.)*
 - `out.php` writes the minute out-stats record even when the read came back short (the `fwrite` is outside the `if`).
-- Every `unserialize()` of local files (`new_trade_defaults`, toplist fields, network caches) should pass `['allowed_classes' => false]`.
+- Every `unserialize()` of local files (`new_trade_defaults`, toplist fields, network caches) should pass `['allowed_classes' => false]`. *(Phase 2 did the network caches and `register.php`'s trade defaults; about 25 calls remain.)*
 - `VT_EQUALS` uses `==`; the e-mail check in the forgotten-password flow should use `===` (the trade login was fixed in Issue 4).
 - Found while testing Phase 1:
   - `error_handler()` in `lib/global.php` exits on every `E_WARNING`. In PHP 8 an undefined array key is a warning, so any setting missing from `lib/config.php` (for example `toplist_rebuild_interval`, `dec_point`, `trades_satisfied_url` or `flag_filter_no_image` on an install whose Global Settings were never saved) kills the request. Fill `$C` with the defaults from `get_config_defaults()` on every request.
   - `out.php` warns on every click without `s`, `ss` or `fc`, and `$r[6 + cq]` / `$r[4 + cq]` index past the 6-item click record when `cq` is 1 or 2, so click quality is never stored. Use `isset()`/`??` and check the record layout.
   - On an install at the web root, the default Cookie Path is empty and Global Settings refuses to save until one is typed in.
   - The control panel's settings and the tracker scripts are PHP files. With OPcache's default `revalidate_freq=2`, a saved change takes up to 2 seconds to apply.
+- Found while testing Phase 2 (all fixed on `security-phase2`):
+  - The Global Settings view ran `string_htmlspecialchars()` over all of `$C`, and Phase 1 also wrapped each field in `h()`. Values with `"`, `&`, `<` or `'` (such as the default mogrify options) came back double-escaped and were saved that way.
+  - Trades Satisfied URL had become mandatory under the Phase 2 checks; it is checked only when filled in.
+  - `get_config_defaults()` lacked several settings (`flag_allow_select_category`, `flag_register_email_*`, `dec_point`, SMTP fields and others), which crashed `register.php` on installs whose settings were never saved.
+  - `cp_exec()` passed request text as function arguments, and called `trigger_error(E_USER_ERROR)` (deprecated in PHP 8.4); see Issue 6.
+  - `HTTP` could not fetch `https://` or IP-literal URLs; see Issue 7.
 
 ---
 

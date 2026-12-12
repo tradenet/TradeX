@@ -1,8 +1,6 @@
       <?php
       global $C;
 
-      $C = string_htmlspecialchars($C);
-
       check_image_resizer();
       ?>
       <div id="dialog-content">
@@ -448,6 +446,11 @@
                 <div class="field">
                   <label></label>
                   <span><?php echo form_checkbox('flag_filter_no_image', 'Filter users that do not load the image.php script', isset($C['flag_filter_no_image']) ? $C['flag_filter_no_image'] : false); ?></span>
+                </div>
+
+                <div class="field">
+                  <label></label>
+                  <span><?php echo form_checkbox('flag_signed_urls', 'Only redirect to content URLs (out.php?u=) in links made by TradeX (signed with the passphrase)', isset($C['flag_signed_urls']) ? $C['flag_signed_urls'] : false); ?></span>
                 </div>
 
                 <div class="field">

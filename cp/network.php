@@ -21,6 +21,15 @@ require_once 'network-util.php';
 headers_no_cache();
 prepare_request();
 
+// Network requests must POST the site's login; the browser's control panel
+// cookie is never accepted here, so other sites cannot make an admin's
+// browser call _xSync
+if( ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !isset($_POST[CP_USERNAME_FIELD]) )
+{
+    echo 'Username and/or password invalid';
+    exit;
+}
+
 if( ($auth_error = cp_authenticate(false)) === true )
 {
     cp_exec($_REQUEST['r'], NETWORK_FNC_GET_STATS);
@@ -39,34 +48,47 @@ function _xStatsGet()
 
 function _xSync()
 {
-    $settings = unserialize(base64_decode($_REQUEST['sync']));
+    // Sync data is base64-encoded JSON
+    $settings = json_decode((string)base64_decode((string)($_REQUEST['sync'] ?? ''), true), true);
 
-    // Sync blacklist
+    if( !is_array($settings) )
+    {
+        echo 'Sync data is missing or in an unknown format; update TradeX on the sending site';
+        return;
+    }
+
+    require_once 'dirdb.php';
+
+    // Sync blacklist: only the known blacklist files
+    $blacklists = array('content', 'dns', 'domain', 'email', 'header', 'server_ip', 'user_ip', 'word');
     if( isset($settings[NETWORK_SYNC_BLACKLIST]) && is_array($settings[NETWORK_SYNC_BLACKLIST]) )
     {
         foreach( $settings[NETWORK_SYNC_BLACKLIST] as $bl_file => $file_contents )
         {
-            file_write(DIR_BLACKLIST . '/' . $bl_file, $file_contents);
+            if( in_array($bl_file, $blacklists, true) && is_string($file_contents) )
+            {
+                file_write(DIR_BLACKLIST . '/' . $bl_file, $file_contents);
+            }
         }
     }
 
 
     // Sync categories
-    if( isset($settings[NETWORK_SYNC_CATEGORIES]) )
+    if( isset($settings[NETWORK_SYNC_CATEGORIES]) && is_string($settings[NETWORK_SYNC_CATEGORIES]) )
     {
         file_write(FILE_CATEGORIES, $settings[NETWORK_SYNC_CATEGORIES]);
     }
 
 
     // Sync countries
-    if( isset($settings[NETWORK_SYNC_COUNTRIES]) )
+    if( isset($settings[NETWORK_SYNC_COUNTRIES]) && is_string($settings[NETWORK_SYNC_COUNTRIES]) )
     {
         file_write(FILE_COUNTRIES, $settings[NETWORK_SYNC_COUNTRIES]);
     }
 
 
     // Sync groups
-    if( isset($settings[NETWORK_SYNC_GROUPS]) )
+    if( isset($settings[NETWORK_SYNC_GROUPS]) && is_string($settings[NETWORK_SYNC_GROUPS]) )
     {
         file_write(FILE_GROUPS, $settings[NETWORK_SYNC_GROUPS]);
     }
@@ -81,6 +103,11 @@ function _xSync()
 
         foreach( $settings[NETWORK_SYNC_NETWORK_SITES] as $site )
         {
+            if( !is_array($site) || !DirDB::ValidId($site['domain'] ?? null) || !network_url_ok($site['url'] ?? null) )
+            {
+                continue;
+            }
+
             if( $db->Exists($site['domain']) )
             {
                 $db->Update($site['domain'], $site);
@@ -96,7 +123,7 @@ function _xSync()
 
 
     // Sync search engines
-    if( isset($settings[NETWORK_SYNC_SEARCH_ENGINES]) )
+    if( isset($settings[NETWORK_SYNC_SEARCH_ENGINES]) && is_string($settings[NETWORK_SYNC_SEARCH_ENGINES]) )
     {
         file_write(FILE_SEARCH_ENGINES, $settings[NETWORK_SYNC_SEARCH_ENGINES]);
     }
@@ -107,6 +134,12 @@ function _xSync()
     {
         foreach( $settings[NETWORK_SYNC_SKIM_SCHEMES] as $scheme => $ss_file )
         {
+            if( !DirDB::ValidId($scheme) || !is_array($ss_file) || !is_string($ss_file['merged'] ?? null) ||
+                !is_string($ss_file['base'] ?? null) || !is_string($ss_file['dynamic'] ?? null) )
+            {
+                continue;
+            }
+
             file_write(DIR_SKIM_SCHEMES . '/' . $scheme, $ss_file['merged']);
             file_write(DIR_SKIM_SCHEMES_BASE . '/' . $scheme,  $ss_file['base']);
             file_write(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $scheme, $ss_file['dynamic']);
@@ -117,12 +150,15 @@ function _xSync()
     // Sync trades
     if( isset($settings[NETWORK_SYNC_TRADES]) && is_array($settings[NETWORK_SYNC_TRADES]) )
     {
-        require_once 'dirdb.php';
-
         $db = new TradeDB();
 
         foreach( $settings[NETWORK_SYNC_TRADES] as $trade )
         {
+            if( !is_array($trade) || !DirDB::ValidId($trade['domain'] ?? null) )
+            {
+                continue;
+            }
+
             if( $db->Exists($trade['domain']) )
             {
                 // Update existing
@@ -139,7 +175,7 @@ function _xSync()
 
 
     // Sync trade rules
-    if( isset($settings[NETWORK_SYNC_TRADE_RULES]) )
+    if( isset($settings[NETWORK_SYNC_TRADE_RULES]) && is_string($settings[NETWORK_SYNC_TRADE_RULES]) )
     {
         file_write(FILE_TRADE_RULES, $settings[NETWORK_SYNC_TRADE_RULES]);
     }

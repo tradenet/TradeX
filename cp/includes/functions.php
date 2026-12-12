@@ -173,6 +173,7 @@ function cp_session_authenticate($cookie)
             }
 
             define('CP_LOGGED_IN_USERNAME', $username);
+            $GLOBALS['CP_SESSION_ID'] = $session;
             return true;
         }
 
@@ -192,10 +193,29 @@ function cp_session_create($username)
     $filename = DIR_CP_SESSION . '/' . $session;
 
     define('CP_LOGGED_IN_USERNAME', $username);
+    $GLOBALS['CP_SESSION_ID'] = $session;
 
     file_write($filename, "$username|$session|" . time() . "|" . sha1($_SERVER['HTTP_USER_AGENT'] ?? '') . "|{$_SERVER['REMOTE_ADDR']}");
 
     cp_set_cookie(CP_USERNAME_FIELD . '=' . urlencode($username) . '&' . CP_SESSION_FIELD . '=' . urlencode($session), 0);
+}
+
+// CSRF token for the current control panel session: an HMAC of the session
+// ID, so it needs no storage and changes with every login. Empty when not
+// logged in.
+function cp_csrf_token()
+{
+    return isset($GLOBALS['CP_SESSION_ID']) ? hash_hmac('sha256', $GLOBALS['CP_SESSION_ID'], 'tradex-csrf') : '';
+}
+
+// The token arrives in the X-CSRF-Token header (added to every jQuery AJAX
+// request by js/csrf.js) or in a POSTed csrf_token field
+function cp_csrf_valid()
+{
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? null);
+    $expected = cp_csrf_token();
+
+    return is_string($token) && $expected !== '' && hash_equals($expected, $token);
 }
 
 // Set (or with an expiry in the past, delete) the control panel cookie.
@@ -300,6 +320,9 @@ function merge_skim_scheme($scheme)
     }
 }
 
+// Request fields that are never settings
+define('CONFIG_SKIP_KEYS', 'r,csrf_token,cp_username,cp_password,cp_session');
+
 function write_config($settings)
 {
     global $C;
@@ -309,7 +332,15 @@ function write_config($settings)
         file_create(FILE_HISTORY);
     }
 
-    unset($settings['r']);
+    // Only plain setting names and scalar values; anything else (array
+    // fields, request-only keys, injected names) is dropped
+    foreach( $settings as $key => $val )
+    {
+        if( !is_string($key) || !preg_match('~^[a-z0-9_]{1,64}$~', $key) || in_array($key, explode(',', CONFIG_SKIP_KEYS)) || !(is_scalar($val) || $val === null) )
+        {
+            unset($settings[$key]);
+        }
+    }
 
     $settings['domain'] = preg_replace('~^www\.~i', '', $_SERVER['HTTP_HOST']);
 
@@ -317,51 +348,57 @@ function write_config($settings)
 
     check_image_resizer();
 
-    $C['base_url'] = preg_replace('~/$~', '', $C['base_url']);
+    $C['base_url'] = preg_replace('~/$~', '', (string)$C['base_url']);
 
-    $fp = fopen(DIR_LIB . '/config.php', 'r+');
-    flock($fp, LOCK_EX);
-    fwrite($fp, "<?php\nglobal \$C;\n\$C = array();\n");
-
+    // Settings are stored as strings, as before
+    $code = "<?php\nglobal \$C;\n\$C = array();\n";
     foreach( $C as $key => $val )
     {
-        $val = str_replace(array('\"', '\.'), array('"', '.'), addslashes($val));
-        fwrite($fp, "\$C['$key'] = '$val';\n");
+        if( is_string($key) && preg_match('~^[a-z0-9_]{1,64}$~', $key) && (is_scalar($val) || $val === null) )
+        {
+            $code .= '$C[' . var_export($key, true) . '] = ' . var_export((string)$val, true) . ";\n";
+        }
     }
+    $code .= "?>";
 
-    fwrite($fp, "?>");
-    ftruncate($fp, ftell($fp));
+    $fp = fopen(DIR_LIB . '/config.php', 'c+');
+    flock($fp, LOCK_EX);
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, $code);
+    fflush($fp);
     flock($fp, LOCK_UN);
     fclose($fp);
 
+    $in_settings = config_block(array('cookie_domain' => $C['cookie_domain'] ?? '',
+                                      'domain' => $C['domain'] ?? '',
+                                      'keyphrase' => $C['keyphrase'] ?? '',
+                                      'flag_filter_no_image' => $C['flag_filter_no_image'] ?? ''));
 
-    $in_settings = "\$C = array('cookie_domain' => '{$C['cookie_domain']}',\n" .
-                   "'domain' => '{$C['domain']}',\n" .
-                   "'keyphrase' => '{$C['keyphrase']}',\n" .
-                   "'flag_filter_no_image' => '{$C['flag_filter_no_image']}');";
+    $out_settings = config_block(array('domain' => $C['cookie_domain'] ?? '',
+                                       'keyphrase' => $C['keyphrase'] ?? '',
+                                       'distrib_forces' => $C['distrib_forces'] ?? '',
+                                       'distrib_main' => $C['distrib_main'] ?? '',
+                                       'distrib_primary' => $C['distrib_primary'] ?? '',
+                                       'distrib_secondary' => $C['distrib_secondary'] ?? '',
+                                       'count_clicks' => $C['count_clicks'] ?? '',
+                                       'fast_click' => $C['fast_click'] ?? '',
+                                       'trades_satisfied_url' => $C['trades_satisfied_url'] ?? '',
+                                       'flag_filter_no_image' => $C['flag_filter_no_image'] ?? '',
+                                       'flag_signed_urls' => $C['flag_signed_urls'] ?? 0));
 
-    $out_settings = "\$C = array('domain' => '{$C['cookie_domain']}',\n" .
-                    "'keyphrase' => '{$C['keyphrase']}',\n" .
-                    "'distrib_forces' => '{$C['distrib_forces']}',\n" .
-                    "'distrib_main' => '{$C['distrib_main']}',\n" .
-                    "'distrib_primary' => '{$C['distrib_primary']}',\n" .
-                    "'distrib_secondary' => '{$C['distrib_secondary']}',\n" .
-                    "'count_clicks' => '{$C['count_clicks']}',\n" .
-                    "'fast_click' => '{$C['fast_click']}',\n" .
-                    "'trades_satisfied_url' => '{$C['trades_satisfied_url']}',\n" .
-                    "'flag_filter_no_image' => '{$C['flag_filter_no_image']}');";
+    $img_settings = config_block(array('dir_base' => DIR_BASE,
+                                       'domain' => $C['cookie_domain'] ?? '',
+                                       'keyphrase' => $C['keyphrase'] ?? ''));
 
-    $img_settings = "\$C = array('dir_base' => '" . DIR_BASE . "',\n" .
-                    "'domain' => '{$C['cookie_domain']}',\n" .
-                    "'keyphrase' => '{$C['keyphrase']}');";
-
-    // Write settings to in.php
+    // Write settings to in.php (preg_replace_callback, so $ and \ in the
+    // block are not treated as back-references)
     $in = string_format_lf(file_get_contents(FILE_IN_PHP));
-    $in = preg_replace('~/\*#<CONFIG>\*/(.*?)/\*#</CONFIG>\*/~msi', "/*#<CONFIG>*/\n" . $in_settings . "\n/*#</CONFIG>*/", $in);
+    $in = config_block_replace($in, $in_settings);
     if( version_compare(PHP_VERSION, '5.1.0', '>=') )
     {
-        $timezone = date_default_timezone_get();
-        $in = preg_replace('~/?/?date_default_timezone_set\(\'.*?\'\);~', "date_default_timezone_set('$timezone');", $in);
+        $timezone = var_export(date_default_timezone_get(), true);
+        $in = preg_replace_callback('~/?/?date_default_timezone_set\(\'.*?\'\);~', function() use ($timezone) { return "date_default_timezone_set($timezone);"; }, $in);
         $in = str_replace('//date_default_timezone_set($timezone);', 'date_default_timezone_set($timezone);', $in);
         $in = str_replace('//$timezone = date_default_timezone_get();', '$timezone = date_default_timezone_get();', $in);
     }
@@ -369,13 +406,31 @@ function write_config($settings)
 
     // Write settings to out.php
     $out = string_format_lf(file_get_contents(FILE_OUT_PHP));
-    $out = preg_replace('~/\*#<CONFIG>\*/(.*?)/\*#</CONFIG>\*/~msi', "/*#<CONFIG>*/\n" . $out_settings . "\n/*#</CONFIG>*/", $out);
-    file_write(FILE_OUT_PHP, $out, null);
+    file_write(FILE_OUT_PHP, config_block_replace($out, $out_settings), null);
 
     // Write settings to image.php
     $img = string_format_lf(file_get_contents(FILE_IMAGE_PHP));
-    $img = preg_replace('~/\*#<CONFIG>\*/(.*?)/\*#</CONFIG>\*/~msi', "/*#<CONFIG>*/\n" . $img_settings . "\n/*#</CONFIG>*/", $img);
-    file_write(FILE_IMAGE_PHP, $img, null);
+    file_write(FILE_IMAGE_PHP, config_block_replace($img, $img_settings), null);
+}
+
+// PHP source for a tracker script's settings: $C = array(...); with every
+// value exported as a string literal
+function config_block($values)
+{
+    $lines = array();
+    foreach( $values as $key => $val )
+    {
+        $lines[] = var_export((string)$key, true) . ' => ' . var_export((string)$val, true);
+    }
+
+    return '$C = array(' . join(",\n", $lines) . ');';
+}
+
+function config_block_replace($code, $block)
+{
+    return preg_replace_callback('~/\*#<CONFIG>\*/(.*?)/\*#</CONFIG>\*/~msi',
+                                 function() use ($block) { return "/*#<CONFIG>*/\n" . $block . "\n/*#</CONFIG>*/"; },
+                                 $code);
 }
 
 function load_countries()
@@ -433,26 +488,19 @@ function recompile_templates()
     return true;
 }
 
+// Run the control panel function named in the request. Only a bare _x name
+// is accepted: arguments are never taken from the request (they reached
+// helpers such as _xIncludeCapture($file)). Anything else runs $default.
 function cp_exec($function, $default = '_xIndexShow')
 {
-    if( empty($function) )
+    if( is_string($function) && preg_match('~^_x[a-zA-Z0-9_]+$~D', $function) === 1 &&
+        $function != '_xIncludeCapture' && function_exists($function) )
     {
-        call_user_func($default);
+        call_user_func($function);
         return;
     }
-    else if( preg_match('~^(_x[a-zA-Z0-9_]+)(\((.*?)\))?~', $function, $matches) )
-    {
-        $function = $matches[1];
-        $arguments = isset($matches[3]) ? explode(',', $matches[3]) : array();
 
-        if( function_exists($function) )
-        {
-            call_user_func_array($function, $arguments);
-            return;
-        }
-    }
-
-    trigger_error('Not a valid TradeX function', E_USER_ERROR);
+    call_user_func($default);
 }
 
 function check_image_resizer()
@@ -462,11 +510,11 @@ function check_image_resizer()
     $C['have_magick'] = 0;
     $C['have_gd'] = 0;
 
-    // Check ImageMagick
-    if( !string_is_empty($C['magick_mogrify_path']) )
+    // Check ImageMagick (only a validated path is ever run)
+    if( !string_is_empty($C['magick_mogrify_path'] ?? '') && mogrify_path_ok($C['magick_mogrify_path']) )
     {
         set_error_handler('shell_exec_error_handler');
-        $output = shell_exec($C['magick_mogrify_path'] . ' -resize "90x120^" 2>&1');
+        $output = shell_exec(mogrify_command($C['magick_mogrify_path']) . ' -resize "90x120^" 2>&1');
         restore_error_handler();
 
         if( empty($output) && empty($GLOBALS['shell_exec_errors']) )

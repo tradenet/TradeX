@@ -41,7 +41,7 @@ endif;
       <div>
         <a href="index.php"><img src="images/logo-94x32.png" border="0"/></a>
         <a href="docs/index.html"><img src="images/help-22x22.png" border="0"/></a>
-        <a href="index.php?r=_xLogout"><img src="images/logout-92x32.png" border="0"/></a>
+        <a href="index.php?r=_xLogout&amp;csrf_token=<?php echo h(cp_csrf_token()); ?>"><img src="images/logout-92x32.png" border="0"/></a>
 
         <span class="menu">
           &lsaquo; Trades &rsaquo;
@@ -110,7 +110,6 @@ endif;
             <a href="_xSavedLinkToplistsBuildAll" class="xhr">Build All Saved Link Toplists</a>
             <a href="_xUrlEncodeShow" class="dialog">URL Encode/Decode</a>
             <a href="_xTradesExportShow" class="dialog">Export Trades</a>
-            <a href="index.php?r=_xUpdateShow">Check For Update</a>
           </div>
         </span>
 

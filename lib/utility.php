@@ -19,7 +19,6 @@
 
 define('LIC_DOMAIN', 'Any');
 define('LIC_USERNAME', '');
-define('LIC_KEY', '');
 define('LIC_POWERED', false);
 
 
@@ -132,7 +131,6 @@ define('RECORD_SIZE_STATS', STATS_PER_RECORD * 4);
 
 
 // Misc
-define('URL_DOWNLOAD', 'http://www.jmbsoft.com/download-tradex.php');
 define('TOPLIST_SOURCE_FILE', 'File');
 define('TOPLIST_SOURCE_TEMPLATE', 'Template');
 define('SKIM_SCHEME_DEFAULT', 'default');
@@ -156,6 +154,8 @@ function grab_thumbs($trade, $url, $trigger_strings = '')
     $http = new HTTP();
     $http->connect_timeout = 5;
     $http->read_timeout = 10;
+    $http->restrict_targets = true;
+    $attempts = 0;
 
     if( !$http->GET($url) )
     {
@@ -184,6 +184,12 @@ function grab_thumbs($trade, $url, $trigger_strings = '')
                 }
 
                 $attributes['src'] = $http->_relative_to_absolute($url, $attributes['src']);
+
+                // Fetch a limited number of candidate images per page
+                if( ++$attempts > 50 )
+                {
+                    break;
+                }
 
                 if( $http->GET($attributes['src'], $url, true) )
                 {
@@ -226,10 +232,10 @@ function resize_thumb($thumbnail, $imgsize, $width, $height)
     }
 
     // Resize and crop with ImageMagick
-    if( $C['have_magick'] )
+    if( $C['have_magick'] && mogrify_path_ok($C['magick_mogrify_path'] ?? null) && mogrify_options_ok($C['magick_mogrify_options'] ?? '') )
     {
         shell_exec(
-            $C['magick_mogrify_path'] . ' ' .
+            mogrify_command($C['magick_mogrify_path']) . ' ' .
             $C['magick_mogrify_options'] . ' ' .
             '-resize "' . $width . 'x' . $height . '^" ' .
             '-gravity center ' .
@@ -1382,16 +1388,23 @@ function network_stats_cache_update($site, $response)
 {
     require_once 'stats.php';
 
-    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+    require_once 'network-util.php';
+
+    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
     if( !is_array($cache) ) $cache = array();
 
-    $so = unserialize($response);
-    $so->trade = array('domain' => $site['domain']);
+    $so = network_stats_from_response($response, $site['domain']);
+    if( $so === null )
+    {
+        return null;
+    }
 
     $cache[$site['domain']] = array('timestamp' => time(),
                                     'so' => $so);
 
     file_write(FILE_NETWORK_SITES_CACHE, serialize($cache));
+
+    return $so;
 }
 
 function network_site_update_stored_values()
@@ -1476,6 +1489,11 @@ function build_toplist($toplist)
         }
 
         $toplist['template'] = file_get_contents($toplist['infile']);
+    }
+
+    if( !toplist_outfile_ok($toplist['outfile']) )
+    {
+        return log_toplist_error("Output file '{$toplist['outfile']}' is not allowed; use a .html, .htm, .shtml, .txt, .js, .xml or .inc file outside the TradeX data directories");
     }
 
     // Check that the destination file exists and is writeable, or the directory exists and is writeable
@@ -1638,10 +1656,16 @@ function build_saved_links_toplist($config)
     require_once 'compiler.php';
     require_once 'template.php';
     require_once 'textdb.php';
+    require_once 'tracker.php';
 
     if( empty($config) )
     {
         return;
+    }
+
+    if( !toplist_outfile_ok($config['outfile']) )
+    {
+        return log_toplist_error("Saved-links toplist '{$config['toplist_id']}': output file '{$config['outfile']}' is not allowed; use a .html, .htm, .shtml, .txt, .js, .xml or .inc file outside the TradeX data directories");
     }
 
     // Validate output file / directory is writable
@@ -1716,7 +1740,7 @@ function build_saved_links_toplist($config)
 
             case 'scheme':
                 if( !empty($link_data['skim_scheme']) )  $params[] = 'ss=' . urlencode($link_data['skim_scheme']);
-                if( !empty($link_data['content_url']) )  $params[] = 'u=' . ($link_data['encoding'] == 'urlencode' ? urlencode($link_data['content_url']) : base64_encode($link_data['content_url']));
+                if( !empty($link_data['content_url']) )  $params[] = tdx_url_param($link_data['content_url'], $link_data['encoding'], $C['keyphrase'] ?? null);
                 if( !empty($link_data['category']) )     $params[] = 'c=' . urlencode($link_data['category']);
                 if( !empty($link_data['group']) )        $params[] = 'g=' . urlencode($link_data['group']);
                 break;
@@ -1724,7 +1748,7 @@ function build_saved_links_toplist($config)
             case 'percent':
                 if( !empty($link_data['percent']) )      $params[] = 's=' . $link_data['percent'];
                 if( $link_data['flag_fc'] == '1' )       $params[] = 'fc=1';
-                if( !empty($link_data['content_url']) )  $params[] = 'u=' . ($link_data['encoding'] == 'urlencode' ? urlencode($link_data['content_url']) : base64_encode($link_data['content_url']));
+                if( !empty($link_data['content_url']) )  $params[] = tdx_url_param($link_data['content_url'], $link_data['encoding'], $C['keyphrase'] ?? null);
                 if( !empty($link_data['category']) )     $params[] = 'c=' . urlencode($link_data['category']);
                 if( !empty($link_data['group']) )        $params[] = 'g=' . urlencode($link_data['group']);
                 break;
@@ -1800,27 +1824,26 @@ function build_all_saved_links_toplists()
 
 
 
+// Name servers of a domain, or of its closest parent domain that has NS
+// records, as a comma-separated list (used by the 'dns' blacklist type)
+function get_dns($domain)
 {
-    // TODO: Only execute if dig and shell_exec are available
-    return;
-
     $nameservers = array();
-    $found = false;
 
-    while( substr_count($domain, '.') >= 1 )
+    while( is_string($domain) && substr_count($domain, '.') >= 1 )
     {
-        $output = shell_exec("dig $domain NS +nocmd +nostats +noquestion +nocomment");
+        $records = @dns_get_record($domain, DNS_NS);
 
-        foreach( explode("\n", $output) as $line )
+        if( !empty($records) )
         {
-            if( preg_match('~NS\s+([^\s]+)$~i', $line, $matches) )
+            foreach( $records as $record )
             {
-                $nameservers[] = preg_replace('~\.$~', '', $matches[1]);
+                if( !empty($record['target']) )
+                {
+                    $nameservers[] = strtolower(rtrim($record['target'], '.'));
+                }
             }
-        }
 
-        if( $found )
-        {
             break;
         }
 
@@ -1832,14 +1855,14 @@ function build_all_saved_links_toplists()
 
 function check_blacklist($trade)
 {
-    $checks = array('content' => $trade['content'],
-                    'word' => $trade['site_name'] . ' ' . $trade['site_description'],
-                    'dns' => get_dns($trade['domain']),
-                    'domain' => $trade['domain'],
-                    'email' => $trade['email'],
-                    'header' => $trade['header'],
-                    'server_ip' => $trade['server_ip'],
-                    'user_ip' => $_SERVER['REMOTE_ADDR']);
+    $checks = array('content' => $trade['content'] ?? '',
+                    'word' => ($trade['site_name'] ?? '') . ' ' . ($trade['site_description'] ?? ''),
+                    'dns' => get_dns($trade['domain'] ?? ''),
+                    'domain' => $trade['domain'] ?? '',
+                    'email' => $trade['email'] ?? '',
+                    'header' => $trade['header'] ?? '',
+                    'server_ip' => $trade['server_ip'] ?? '',
+                    'user_ip' => $_SERVER['REMOTE_ADDR'] ?? '');
 
     foreach( dir_read_files(DIR_BLACKLIST) as $file )
     {
@@ -1952,6 +1975,21 @@ function get_config_defaults()
     $defaults['thumb_resize_width'] = '120';
     $defaults['thumb_resize_height'] = '160';
     $defaults['thumb_trigger_strings'] = 'thumbs/,tn/,thumbnails/';
+    $defaults['dec_point'] = '.';
+    $defaults['thousands_sep'] = ',';
+    $defaults['sendmail_path'] = '';
+    $defaults['smtp_hostname'] = '';
+    $defaults['smtp_port'] = '';
+    $defaults['smtp_username'] = '';
+    $defaults['smtp_password'] = '';
+    $defaults['flag_smtp_ssl'] = 0;
+    $defaults['flag_allow_select_category'] = 0;
+    $defaults['flag_register_email_user'] = 0;
+    $defaults['flag_register_email_admin'] = 0;
+    $defaults['flag_filter_no_image'] = 0;
+    $defaults['flag_reactivate_autostopped'] = 0;
+    $defaults['trades_satisfied_url'] = '';
+    $defaults['flag_signed_urls'] = 0;
 
     $C = array_merge($defaults, $C);
 }
@@ -2389,6 +2427,11 @@ function trade_add(&$data, $registered = false)
     require_once 'mailer.php';
     require_once 'template.php';
 
+    if( !DirDB::ValidId($data['domain'] ?? null) )
+    {
+        return false;
+    }
+
     $t = new Template();
     $t->AssignByRef('g_config', $C);
     $t->AssignByRef('g_trade', $data);
@@ -2416,7 +2459,7 @@ function trade_add(&$data, $registered = false)
     {
         require_once 'textdb.php';
 
-        $data['confirm_id'] = md5(uniqid(rand(), true));
+        $data['confirm_id'] = bin2hex(random_bytes(16));
 
         $confdb = new RegisterConfirmsDB();
         $confdb->Add(array('confirm_id' => $data['confirm_id'],
@@ -2455,6 +2498,11 @@ function trade_delete($domains)
 
     foreach( $domains as $domain )
     {
+        if( !DirDB::ValidId($domain) )
+        {
+            continue;
+        }
+
         $trade = $db->Retrieve($domain);
 
         if( $_REQUEST['flag_blacklist_domain'] )
@@ -2615,7 +2663,7 @@ function string_is_empty($string)
         return false;
     }
 
-    return preg_match('~^\s*$~s', $string) == 1;
+    return preg_match('~^\s*$~s', (string)$string) == 1;
 }
 
 function string_format_lf($string, $format = STRING_LF_UNIX)
@@ -2633,6 +2681,66 @@ function string_format_lf($string, $format = STRING_LF_UNIX)
 function h($value)
 {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+// ImageMagick settings are run through the shell, so only accept an absolute
+// path to mogrify (or "magick mogrify" for ImageMagick 7) and plain options
+function mogrify_path_ok($path)
+{
+    if( !is_string($path) || !preg_match('~^(/[A-Za-z0-9_./+-]+)( mogrify)?$~', $path, $matches) || strpos($path, '/../') !== false )
+    {
+        return false;
+    }
+
+    return basename($matches[1]) === (empty($matches[2]) ? 'mogrify' : 'magick');
+}
+
+// Shell-safe command prefix for a path accepted by mogrify_path_ok()
+function mogrify_command($path)
+{
+    preg_match('~^(/[A-Za-z0-9_./+-]+)( mogrify)?$~', $path, $matches);
+
+    return escapeshellarg($matches[1]) . (empty($matches[2]) ? '' : ' mogrify');
+}
+
+function mogrify_options_ok($options)
+{
+    return is_string($options) && preg_match('~^[A-Za-z0-9 +\-"*.%:#,=/]*$~', $options) === 1;
+}
+
+// Toplists are written to the path the admin gives. Allow only page-like
+// extensions (never .php or dot-files), and never inside TradeX's own
+// private directories. (No define() here: top-level code below the stray
+// block near line 1800 never runs.)
+function toplist_outfile_ok($path)
+{
+    if( !is_string($path) || $path === '' || strpos($path, "\0") !== false )
+    {
+        return false;
+    }
+
+    $file = basename($path);
+    $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+
+    if( $file === '' || $file[0] === '.' || !in_array($extension, array('html', 'htm', 'shtml', 'txt', 'js', 'xml', 'inc'), true) )
+    {
+        return false;
+    }
+
+    $directory = realpath(dirname($path));
+    if( $directory !== false )
+    {
+        foreach( array('data', 'lib', 'logs', 'cp', 'utilities', 'templates', 'assets') as $private )
+        {
+            $private = DIR_BASE . '/' . $private;
+            if( $directory === $private || strpos($directory . '/', $private . '/') === 0 )
+            {
+                return false;
+            }
+        }
+    }
+
+    return true;
 }
 
 function is_https_request()

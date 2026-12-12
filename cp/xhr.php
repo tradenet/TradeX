@@ -26,6 +26,13 @@ prepare_request();
 
 if( ($auth_error = cp_authenticate()) === true )
 {
+    // Every control panel action must be a POST carrying the session's CSRF token
+    if( ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !cp_csrf_valid() )
+    {
+        JSON::Error('The security token is missing or invalid; reload the page and try again');
+        exit;
+    }
+
     cp_exec($_REQUEST['r'] ?? '', '_xFunctionMissing');
 }
 else
@@ -37,7 +44,13 @@ function _xMogrifyTest()
 {
     global $C;
 
-    $C['magick_mogrify_path'] = $_REQUEST['magick_mogrify_path'];
+    $C['magick_mogrify_path'] = $_REQUEST['magick_mogrify_path'] ?? '';
+
+    if( !string_is_empty($C['magick_mogrify_path']) && !mogrify_path_ok($C['magick_mogrify_path']) )
+    {
+        return JSON::Warning('The mogrify path must be an absolute path ending in /mogrify, or in /magick followed by " mogrify"');
+    }
+
     check_image_resizer();
 
     if( $C['have_magick'] )
@@ -105,123 +118,10 @@ function _xGrabThumbs()
     }
 }
 
-function _xUpdateGetInstaller()
+function _xPatch()
 {
     global $C;
 
-
-
-    $post_data = array(
-        'upgrade' => true,
-        'version' => $_REQUEST['version'],
-        'key' => LIC_KEY,
-        'domain' => domain_from_url($C['base_url'])
-    );
-
-    require_once 'http.php';
-    $http = new HTTP();
-
-    if( $http->POST(URL_DOWNLOAD, $post_data) )
-    {
-        if( preg_match('~X-SHA1: ([a-z0-9]+)~i', $http->response_headers, $matches) )
-        {
-            $installer_file = DIR_DATA . '/install.dat';
-            $sha1 = $matches[1];
-            file_write($installer_file, $http->body);
-
-            if( $sha1 != sha1_file($installer_file) )
-            {
-                file_delete($installer_file);
-                JSON::Error('File hash does not match, possible corrupted data.  Please try again.');
-            }
-            else
-            {
-                JSON::Success();
-            }
-        }
-        else if( preg_match('~X-Error: ([a-z0-9_]+)~i', $http->response_headers, $matches) )
-        {
-            JSON::Error('Unable to locate a license for this domain');
-        }
-        else
-        {
-            JSON::Error('Download from jmbsoft.com failed, please try again');
-        }
-    }
-    else
-    {
-        JSON::Error('Unable to connect to jmbsoft.com for update: ' + $http->error);
-    }
-}
-
-function _xUpdateExtractInstaller()
-{
-    chdir('..');
-
-    define('ITEM_TYPE_DIR', 'DIR');
-    define('ITEM_TYPE_FILE', 'FILE');
-
-    $installer_file = DIR_DATA . '/install.dat';
-
-    file_append(FILE_LOG_UPDATE, "[" . date('r') . "] Update started...\n");
-
-    $fp = fopen($installer_file, 'r');
-    while( !feof($fp) )
-    {
-        $line = trim(fgets($fp));
-        if( empty($line) )
-        {
-            continue;
-        }
-        
-        $parts = explode('|', $line, 8);
-        if( count($parts) < 8 )
-        {
-            continue;
-        }
-        list($type, $name, $permissions, $su_permissions, $on_install, $on_patch, $chunk, $b64contents) = $parts;
-
-        $permissions = $_REQUEST['su'] ? octdec($su_permissions) : octdec($permissions);
-
-        switch($type)
-        {
-            case ITEM_TYPE_DIR:
-                if( !file_exists($name) )
-                {
-                    file_append(FILE_LOG_UPDATE, "\tCreating directory $name\n");
-
-                    mkdir($name);
-                    @chmod($name, $permissions);
-
-                }
-                break;
-
-            case ITEM_TYPE_FILE:
-                if( $on_patch == 1 || (!file_exists($name) && $on_patch == 2) )
-                {
-                    if( $chunk == 0 )
-                    {
-                        file_append(FILE_LOG_UPDATE, "\tExtracting file $name\n");
-                    }
-
-                    $fp_out = fopen($name, $chunk == 0 ? 'w' : 'a');
-                    fwrite($fp_out, base64_decode($b64contents));
-                    fclose($fp_out);
-                    @chmod($name, $permissions);
-
-                }
-                break;
-        }
-    }
-    fclose($fp);
-
-    file_delete($installer_file);
-
-    JSON::Success();
-}
-
-function _xPatch()
-{
     require_once 'dirdb.php';
 
     write_config($C);
@@ -294,7 +194,8 @@ function _xLinkGenerate()
 
             if( !string_is_empty($_REQUEST['content_url']) )
             {
-                $params[] = 'u=' . ($_REQUEST['encoding'] == 'urlencode' ? urlencode($_REQUEST['content_url']) : base64_encode($_REQUEST['content_url']));
+                require_once 'tracker.php';
+                $params[] = tdx_url_param($_REQUEST['content_url'], $_REQUEST['encoding'] ?? '', $C['keyphrase'] ?? null);
             }
             
             $link_url = $C['base_url'] . '/out.php?' . join('&', $params);
@@ -494,6 +395,7 @@ function _xSavedLinkToplistsAdd()
     $v = Validator::Get();
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( !$v->Validate() )
     {
@@ -548,6 +450,7 @@ function _xSavedLinkToplistsEdit()
     $v = Validator::Get();
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( !$v->Validate() )
     {
@@ -736,7 +639,12 @@ function _xNetworkSync()
         }
 
 
-        $settings = base64_encode(serialize($settings));
+        if( ($settings = json_encode($settings)) === false )
+        {
+            return JSON::Warning(array('response' => 'The data to sync could not be encoded; check that it is valid UTF-8'));
+        }
+
+        $settings = base64_encode($settings);
         file_write(FILE_NETWORK_SYNC_CACHE, $settings);
     }
     else
@@ -771,7 +679,7 @@ function _xNetworkStatsTotalGet()
     require_once 'stats.php';
 
     $so_total = new StatsOverall(array('domain' => 'Network Totals'));
-    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
 
     if( is_array($cache) )
     {
@@ -806,9 +714,13 @@ function _xNetworkStatsGet()
         return JSON::Warning(array('response' => $nr->error));
     }
 
-    network_stats_cache_update($site, $response);
+    if( ($so = network_stats_cache_update($site, $response)) === null )
+    {
+        network_stats_cache_remove($_REQUEST['domain']);
+        return JSON::Warning(array('response' => 'The site sent stats in an unknown format; it may need updating'));
+    }
 
-    JSON::Success(array('response' => unserialize($response)));
+    JSON::Success(array('response' => $so));
 }
 
 function _xNetworkSitesAddShow()
@@ -823,6 +735,7 @@ function _xNetworkSitesAdd()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['url'], VT_VALID_HTTP_URL, 'The Control Panel URL field must be a valid HTTP URL');
+    $v->Register(preg_match('~^https://~i', (string)($_REQUEST['url'] ?? '')) === 1, VT_IS_TRUE, 'The Control Panel URL must start with https://');
     $v->Register($_REQUEST['username'], VT_NOT_EMPTY, 'The Username field is required');
     $v->Register($_REQUEST['password'], VT_NOT_EMPTY, 'The Password field is required');
 
@@ -875,6 +788,7 @@ function _xNetworkSitesEdit()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['url'], VT_VALID_HTTP_URL, 'The Control Panel URL field must be a valid HTTP URL');
+    $v->Register(preg_match('~^https://~i', (string)($_REQUEST['url'] ?? '')) === 1, VT_IS_TRUE, 'The Control Panel URL must start with https://');
     $v->Register($_REQUEST['username'], VT_NOT_EMPTY, 'The Username field is required');
     $v->Register($_REQUEST['password'], VT_NOT_EMPTY, 'The Password field is required');
 
@@ -1206,6 +1120,7 @@ function _xTradesAdd()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['return_url'], VT_VALID_HTTP_URL, 'The Return URL must be a valid HTTP URL');
+    $v->Register(DirDB::ValidId($domain), VT_IS_TRUE, 'The Return URL must use a plain host name');
 
     if( !empty($domain) )
     {
@@ -1254,6 +1169,7 @@ function _xTradesEdit()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['return_url'], VT_VALID_HTTP_URL, 'The Return URL must be a valid HTTP URL');
+    $v->Register(DirDB::ValidId($domain), VT_IS_TRUE, 'The Return URL must use a plain host name');
 
     if( $domain != $_REQUEST['domain'] )
     {
@@ -1660,6 +1576,21 @@ function _xGlobalSettingsSave()
     require_once 'tracker.php';
     $v->Register(tdx_key_ok($_REQUEST['keyphrase'] ?? null), VT_IS_TRUE, "The 'Passphrase' field must be at least 16 characters and must not be the TradeX default");
 
+    // Values that are written into in.php/out.php or run through the shell
+    $v->Register(preg_match('~^\.?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$~i', (string)($_REQUEST['cookie_domain'] ?? '')) === 1, VT_IS_TRUE, "The 'Cookie Domain' field must be a host name");
+    $v->Register($_REQUEST['base_url'] ?? '', VT_VALID_HTTP_URL, "The 'TradeX URL' field must be a valid HTTP URL");
+    if( !string_is_empty($_REQUEST['trades_satisfied_url'] ?? '') )
+    {
+        $v->Register($_REQUEST['trades_satisfied_url'], VT_VALID_HTTP_URL, "The 'Trades Satisified URL' field must be a valid HTTP URL");
+    }
+    foreach( array('distrib_forces' => 'Forces', 'distrib_main' => 'Main', 'distrib_primary' => 'Primary Bonus', 'distrib_secondary' => 'Secondary Bonus', 'count_clicks' => 'Count Clicks') as $field => $label )
+    {
+        $v->Register(ctype_digit((string)($_REQUEST[$field] ?? '')), VT_IS_TRUE, "The '$label' field must be a whole number");
+    }
+    $v->Register(is_numeric($_REQUEST['fast_click'] ?? null), VT_IS_TRUE, "The 'Fast Click' field must be a number");
+    $v->Register(string_is_empty($_REQUEST['magick_mogrify_path'] ?? '') || mogrify_path_ok($_REQUEST['magick_mogrify_path']), VT_IS_TRUE, 'The mogrify path must be an absolute path ending in /mogrify, or in /magick followed by " mogrify"');
+    $v->Register(mogrify_options_ok($_REQUEST['magick_mogrify_options'] ?? ''), VT_IS_TRUE, 'The mogrify options may contain only letters, digits, spaces and + - " * . % : # , = /');
+
     if( !$v->Validate() )
     {
         return JSON::Warning(array(JSON_KEY_MESSAGE => 'Settings could not be saved; please fix the following items',
@@ -1725,9 +1656,9 @@ function _xSkimSchemesSave()
     require_once 'dirdb.php';
 
     $db = new SkimSchemeBaseDB();
-    foreach( $_REQUEST['scheme'] as $scheme => $settings)
+    foreach( (array)($_REQUEST['scheme'] ?? array()) as $scheme => $settings)
     {
-        if( !string_is_empty($settings['cycle_1']) )
+        if( DirDB::ValidId($scheme) && is_array($settings) && !string_is_empty($settings['cycle_1'] ?? '') )
         {
             $db->Update($scheme, $settings);
         }
@@ -1741,6 +1672,11 @@ function _xSkimSchemesDelete()
     
 
     require_once 'dirdb.php';
+
+    if( !DirDB::ValidId($_REQUEST['scheme'] ?? null) )
+    {
+        return JSON::Error('Invalid skim scheme name');
+    }
 
     $db = new SkimSchemeBaseDB();
     $db->Delete($_REQUEST['scheme']);
@@ -1761,8 +1697,13 @@ function _xSkimSchemesDeleteBulk()
 
     $db = new SkimSchemeBaseDB();
 
-    foreach( explode(',', $_REQUEST['scheme']) as $scheme )
+    foreach( explode(',', (string)($_REQUEST['scheme'] ?? '')) as $scheme )
     {
+        if( !DirDB::ValidId($scheme) )
+        {
+            continue;
+        }
+
         $db->Delete($scheme);
         @unlink(DIR_SKIM_SCHEMES . '/' . $scheme);
         @unlink(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $scheme);
@@ -1783,6 +1724,15 @@ function _xSkimSchemesDynamicEdit()
     
 
     require_once 'textdb.php';
+
+    require_once 'dirdb.php';
+
+    // Only existing schemes have rules
+    $base = new SkimSchemeBaseDB();
+    if( !$base->Exists($_REQUEST['scheme'] ?? null) )
+    {
+        return JSON::Error('Invalid skim scheme name');
+    }
 
     $db = new SkimSchemesDynamicDB();
     $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . $_REQUEST['scheme'];
@@ -1825,6 +1775,7 @@ function _xToplistsAdd()
 
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File value cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( $_REQUEST['source'] == TOPLIST_SOURCE_FILE )
     {
@@ -1884,6 +1835,7 @@ function _xToplistsEdit()
 
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File value cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( $_REQUEST['source'] == TOPLIST_SOURCE_FILE )
     {

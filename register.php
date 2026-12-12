@@ -41,7 +41,7 @@ $t->AssignByRef('g_config', $C);
 $t->AssignByRef('g_request', $_REQUEST);
 
 
-if( !$C['flag_accept_new_trades'] )
+if( empty($C['flag_accept_new_trades']) )
 {
     $t->Display('register-closed.tpl');
     exit;
@@ -86,7 +86,18 @@ function _xRegister()
 
     require_once 'validator.php';
 
+    global $form_defaults;
+
     $_REQUEST = string_strip_tags($_REQUEST);
+
+    // Form fields are plain strings
+    foreach( array_keys($form_defaults) as $field )
+    {
+        if( !is_string($_REQUEST[$field] ?? null) )
+        {
+            $_REQUEST[$field] = '';
+        }
+    }
 
     $v =& Validator::Get();
 
@@ -96,37 +107,38 @@ function _xRegister()
     {
         require_once 'http.php';
         $http = new HTTP();
+        $http->restrict_targets = true;
         $v->Register($http->GET($_REQUEST['return_url'], null, true), VT_NOT_FALSE, "The 'URL to Send Traffic' does not seem to be working: " . $http->error);
         $_REQUEST['header'] = $http->response_headers;
         $_REQUEST['content'] = $http->body;
     }
 
-    if( $C['flag_req_email'] || !empty($_REQUEST['email']) )
+    if( !empty($C['flag_req_email']) || !empty($_REQUEST['email']) )
     {
         $v->Register($_REQUEST['email'], VT_VALID_EMAIL, "The 'E-mail Address' field must be a valid email");
     }
 
-    if( $C['flag_req_site_name'] || !empty($_REQUEST['site_name']) )
+    if( !empty($C['flag_req_site_name']) || !empty($_REQUEST['site_name']) )
     {
         $v->Register($_REQUEST['site_name'], VT_LENGTH_BETWEEN, "The 'Site Name' field must have between {$C['site_name_min']} and {$C['site_name_max']} characters", array($C['site_name_min'], $C['site_name_max']));
     }
 
-    if( $C['flag_req_site_description'] || !empty($_REQUEST['site_description']) )
+    if( !empty($C['flag_req_site_description']) || !empty($_REQUEST['site_description']) )
     {
         $v->Register($_REQUEST['site_description'], VT_LENGTH_BETWEEN, "The 'Site Description' field must have between {$C['site_description_min']} and {$C['site_description_max']} characters", array($C['site_description_min'], $C['site_description_max']));
     }
 
-    if( $C['flag_req_icq'] || !empty($_REQUEST['icq']) )
+    if( !empty($C['flag_req_icq']) || !empty($_REQUEST['icq']) )
     {
         $v->Register($_REQUEST['icq'], VT_IS_NUMERIC, "The 'ICQ Number' field must be numeric");
     }
 
-    if( $C['flag_req_nickname'] || !empty($_REQUEST['nickname']) )
+    if( !empty($C['flag_req_nickname']) || !empty($_REQUEST['nickname']) )
     {
         $v->Register($_REQUEST['nickname'], VT_NOT_EMPTY, "The 'Nickname' field is required");
     }
 
-    if( $C['flag_req_banner'] || !empty($_REQUEST['banner']) )
+    if( !empty($C['flag_req_banner']) || !empty($_REQUEST['banner']) )
     {
         $v->Register($_REQUEST['banner'], VT_VALID_HTTP_URL, "The 'Banner URL' field must be a valid HTTP URL");
 
@@ -134,11 +146,12 @@ function _xRegister()
         {
             require_once 'http.php';
             $http = new HTTP();
+            $http->restrict_targets = true;
             $v->Register($http->GET($_REQUEST['banner'], null, true), VT_NOT_FALSE, "The 'Banner URL' does not seem to be working: " . $http->error);
         }
     }
 
-    if( $C['flag_captcha_register'] )
+    if( !empty($C['flag_captcha_register']) )
     {
         require_once 'captcha.php';
 
@@ -165,7 +178,7 @@ function _xRegister()
 
     // Check category
     $categories = array_map('trim', file(FILE_CATEGORIES));
-    if( $C['flag_allow_select_category'] && count($categories) )
+    if( !empty($C['flag_allow_select_category']) && count($categories) )
     {
         $v->Register(in_array($_REQUEST['category'] ?? '', $categories), VT_IS_TRUE, "You have selected an invalid category");
         $_REQUEST['categories'] = array($_REQUEST['category'] ?? '');
@@ -178,14 +191,26 @@ function _xRegister()
         return _xRegisterShow();
     }
 
-    $_REQUEST = array_merge($_REQUEST, unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS)));
-    $password = $_REQUEST['password'] = get_random_password();
+    // Build the trade from the sign-up fields and the values worked out
+    // above; every other setting comes from the new trade defaults
+    $trade = array();
+    foreach( array('return_url', 'email', 'site_name', 'site_description', 'icq', 'nickname', 'banner',
+                   'domain', 'server_ip', 'dns', 'header', 'content', 'categories') as $field )
+    {
+        if( isset($_REQUEST[$field]) )
+        {
+            $trade[$field] = $_REQUEST[$field];
+        }
+    }
 
-    $t->AssignByRef('g_trade', $_REQUEST);
+    $trade = array_merge($trade, unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS), array('allowed_classes' => false)));
+    $password = $trade['password'] = get_random_password();
 
-    trade_add($_REQUEST, true);
+    $t->AssignByRef('g_trade', $trade);
 
-    $_REQUEST['password'] = $password;
+    trade_add($trade, true);
+
+    $trade['password'] = $_REQUEST['password'] = $password;
 
     $t->Display('register-complete.tpl');
 }
@@ -227,14 +252,14 @@ function _xConfirmShow()
 
         require_once 'mailer.php';
 
-        if( $C['flag_register_email_user'] && !string_is_empty($trade['email']) )
+        if( !empty($C['flag_register_email_user']) && !string_is_empty($trade['email']) )
         {
             $m = new Mailer();
             $m->Mail('email-register-complete.tpl', $t, $trade['email'], $trade['email']);
         }
 
 
-        if( $C['flag_register_email_admin'] )
+        if( !empty($C['flag_register_email_admin']) )
         {
             $m = new Mailer();
             $m->Mail('email-register-admin.tpl', $t, $C['email_address'], $C['email_name']);

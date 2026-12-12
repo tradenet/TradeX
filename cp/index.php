@@ -57,11 +57,6 @@ function _xIndexShow()
     _xStatsOverallShow();
 }
 
-function _xUpdateShow()
-{
-    include 'update.php';
-}
-
 function _xSkimSchemesShow()
 {
     include 'skim-schemes.php';
@@ -231,6 +226,14 @@ function _xStatsSearchTermsShow()
 
 function _xLogout()
 {
+    // The logout link carries the CSRF token, so other sites cannot log the
+    // administrator out
+    $token = $_GET['csrf_token'] ?? null;
+    if( !is_string($token) || !hash_equals(cp_csrf_token(), $token) )
+    {
+        return _xStatsOverallShow();
+    }
+
     cp_logout();
     include 'login.php';
 }

@@ -25,8 +25,20 @@ class DirDB
     var $primary_key;
     var $filters = array();
 
+    // Record IDs are file names: letters, digits, dot, dash and underscore,
+    // not starting with a dot, so an ID can never leave its directory
+    static function ValidId($item_id)
+    {
+        return (is_string($item_id) || is_int($item_id)) && preg_match('~^[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}$~D', (string)$item_id) === 1;
+    }
+
     function Delete($item_id)
     {
+        if( !DirDB::ValidId($item_id) )
+        {
+            return;
+        }
+
         if( file_exists($this->directory . '/' . $item_id) )
         {
             @unlink($this->directory . '/' . $item_id);
@@ -42,17 +54,31 @@ class DirDB
         }
 
         $primary_key_value = isset($data[$this->primary_key]) ? $data[$this->primary_key] : '';
+        if( !DirDB::ValidId($primary_key_value) )
+        {
+            return false;
+        }
+
         file_write($this->directory . '/' . $primary_key_value, join('|', $record));
     }
 
     function ChangePrimaryKey($old, $new)
     {
+        if( !DirDB::ValidId($old) || !DirDB::ValidId($new) )
+        {
+            return false;
+        }
+
         rename($this->directory . '/' . $old, $this->directory . '/' . $new);
     }
 
     function Update($item_id, $new_data)
     {
         $data = $this->Retrieve($item_id);
+        if( $data === null )
+        {
+            return null;
+        }
 
         $record = array();
         foreach( $this->fields as $field )
@@ -75,12 +101,12 @@ class DirDB
 
     function Exists($item_id)
     {
-        return is_file($this->directory . '/' . $item_id);
+        return DirDB::ValidId($item_id) && is_file($this->directory . '/' . $item_id);
     }
 
     function Retrieve($item_id)
     {
-        if( file_exists($this->directory . '/' . $item_id) && is_file($this->directory . '/' . $item_id) )
+        if( DirDB::ValidId($item_id) && is_file($this->directory . '/' . $item_id) )
         {
             $data = explode('|', file_get_contents($this->directory . '/' . $item_id));
             if( count($this->fields) > count($data) )

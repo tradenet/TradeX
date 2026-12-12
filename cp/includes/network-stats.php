@@ -8,8 +8,8 @@ $_REQUEST['cache'] = isset($_REQUEST['cache']) ? $_REQUEST['cache'] : 5;
 $_REQUEST['owner'] = isset($_REQUEST['owner']) ? $_REQUEST['owner'] : '';
 $_REQUEST['category'] = isset($_REQUEST['category']) ? $_REQUEST['category'] : '';
 
-$values = unserialize(file_get_contents(FILE_NETWORK_SITES_VALUES));
-$cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+$values = unserialize(file_get_contents(FILE_NETWORK_SITES_VALUES), array('allowed_classes' => false));
+$cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
 
 $db = new NetworkDB();
 ?>
