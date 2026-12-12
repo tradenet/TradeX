@@ -20,6 +20,7 @@ ob_start();
 // Visitor session helpers (signed JSON cookie)
 require_once __DIR__ . '/lib/tracker.php';
 
+@ini_set('display_errors', 'Off');
 @ini_set('memory_limit', -1);
 @set_time_limit(0);
 
@@ -471,20 +472,6 @@ if( tdx_key_ok($C['keyphrase']) )
 tdx_session_write_file($session_file, $serialized);
 
 
-// Debug logging before redirect
-@mkdir('logs', 0755, true);
-$debug_fp = @fopen('logs/debug.log', 'a');
-if( $debug_fp )
-{
-    flock($debug_fp, LOCK_EX);
-    $debug_u = isset($_GET['u']) ? $_GET['u'] : 'NOT_SET';
-    $debug_t = isset($_GET['t']) ? $_GET['t'] : 'NOT_SET';
-    $to_trade_str = isset($to_trade) ? ($to_trade ? 'YES' : 'NO') : 'NOT_SET';
-    $send_to = isset($send_to_trade) ? $send_to_trade : 'NOT_SET';
-    fwrite($debug_fp, date('Y-m-d H:i:s') . "|t={$debug_t}|send_to={$send_to}|to_trade={$to_trade_str}|u_before={$debug_u}|");
-    flock($debug_fp, LOCK_UN);
-}
-
 // Send to URL
 if( !isset($_GET['u']) || empty($_GET['u']) || !is_string($_GET['u']) )
 {
@@ -522,15 +509,6 @@ if( !is_string($_GET['u']) || !preg_match('~^https?://~i', $_GET['u']) )
 if( $g_external_info )
 {
     $_GET['u'] .= (strpos($_GET['u'], '?') === false ? '?' : '&') . 'x=' . join('.', $g_session['ei']);
-}
-
-// Final log before redirect
-if( $debug_fp )
-{
-    flock($debug_fp, LOCK_EX);
-    fwrite($debug_fp, "u_after={$_GET['u']}|{$_SERVER['REMOTE_ADDR']}\n");
-    flock($debug_fp, LOCK_UN);
-    fclose($debug_fp);
 }
 
 // Ensure URL is properly encoded and safe

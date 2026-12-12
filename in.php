@@ -37,6 +37,7 @@ if( isset($GLOBALS['C']) && isset($GLOBALS['C']['page_new']) )
 
 
 // PHP configuration settings
+@ini_set('display_errors', 'Off');
 @ini_set('memory_limit', '128M');
 @set_time_limit(90);
 
@@ -321,14 +322,6 @@ if( $track_hit )
              "</script>\n";
     }
 }
-
-
-// Debug logging
-//$fp = fopen('logs/debug.log', 'a');
-//flock($fp, LOCK_EX);
-//fwrite($fp, "IN|$now|{$_SERVER['REMOTE_ADDR']}|{$_SERVER['HTTP_REFERER']}|{$_SERVER['REQUEST_URI']}|{$_COOKIE['tdxsess']}|$serialized|$track_hit\n");
-//flock($fp, LOCK_UN);
-//fclose($fp);
 
 
 // LinkX compatibility
