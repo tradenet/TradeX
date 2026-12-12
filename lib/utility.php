@@ -226,10 +226,10 @@ function resize_thumb($thumbnail, $imgsize, $width, $height)
     }
 
     // Resize and crop with ImageMagick
-    if( $C['have_magick'] )
+    if( $C['have_magick'] && mogrify_path_ok($C['magick_mogrify_path'] ?? null) && mogrify_options_ok($C['magick_mogrify_options'] ?? '') )
     {
         shell_exec(
-            $C['magick_mogrify_path'] . ' ' .
+            mogrify_command($C['magick_mogrify_path']) . ' ' .
             $C['magick_mogrify_options'] . ' ' .
             '-resize "' . $width . 'x' . $height . '^" ' .
             '-gravity center ' .
@@ -1478,6 +1478,11 @@ function build_toplist($toplist)
         $toplist['template'] = file_get_contents($toplist['infile']);
     }
 
+    if( !toplist_outfile_ok($toplist['outfile']) )
+    {
+        return log_toplist_error("Output file '{$toplist['outfile']}' is not allowed; use a .html, .htm, .shtml, .txt, .js, .xml or .inc file outside the TradeX data directories");
+    }
+
     // Check that the destination file exists and is writeable, or the directory exists and is writeable
     if( !file_exists($toplist['outfile']) )
     {
@@ -1642,6 +1647,11 @@ function build_saved_links_toplist($config)
     if( empty($config) )
     {
         return;
+    }
+
+    if( !toplist_outfile_ok($config['outfile']) )
+    {
+        return log_toplist_error("Saved-links toplist '{$config['toplist_id']}': output file '{$config['outfile']}' is not allowed; use a .html, .htm, .shtml, .txt, .js, .xml or .inc file outside the TradeX data directories");
     }
 
     // Validate output file / directory is writable
@@ -2633,6 +2643,66 @@ function string_format_lf($string, $format = STRING_LF_UNIX)
 function h($value)
 {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+// ImageMagick settings are run through the shell, so only accept an absolute
+// path to mogrify (or "magick mogrify" for ImageMagick 7) and plain options
+function mogrify_path_ok($path)
+{
+    if( !is_string($path) || !preg_match('~^(/[A-Za-z0-9_./+-]+)( mogrify)?$~', $path, $matches) || strpos($path, '/../') !== false )
+    {
+        return false;
+    }
+
+    return basename($matches[1]) === (empty($matches[2]) ? 'mogrify' : 'magick');
+}
+
+// Shell-safe command prefix for a path accepted by mogrify_path_ok()
+function mogrify_command($path)
+{
+    preg_match('~^(/[A-Za-z0-9_./+-]+)( mogrify)?$~', $path, $matches);
+
+    return escapeshellarg($matches[1]) . (empty($matches[2]) ? '' : ' mogrify');
+}
+
+function mogrify_options_ok($options)
+{
+    return is_string($options) && preg_match('~^[A-Za-z0-9 +\-"*.%:#,=/]*$~', $options) === 1;
+}
+
+// Toplists are written to the path the admin gives. Allow only page-like
+// extensions (never .php or dot-files), and never inside TradeX's own
+// private directories. (No define() here: top-level code below the stray
+// block near line 1800 never runs.)
+function toplist_outfile_ok($path)
+{
+    if( !is_string($path) || $path === '' || strpos($path, "\0") !== false )
+    {
+        return false;
+    }
+
+    $file = basename($path);
+    $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+
+    if( $file === '' || $file[0] === '.' || !in_array($extension, array('html', 'htm', 'shtml', 'txt', 'js', 'xml', 'inc'), true) )
+    {
+        return false;
+    }
+
+    $directory = realpath(dirname($path));
+    if( $directory !== false )
+    {
+        foreach( array('data', 'lib', 'logs', 'cp', 'utilities', 'templates', 'assets') as $private )
+        {
+            $private = DIR_BASE . '/' . $private;
+            if( $directory === $private || strpos($directory . '/', $private . '/') === 0 )
+            {
+                return false;
+            }
+        }
+    }
+
+    return true;
 }
 
 function is_https_request()

@@ -26,6 +26,13 @@ prepare_request();
 
 if( ($auth_error = cp_authenticate()) === true )
 {
+    // Every control panel action must be a POST carrying the session's CSRF token
+    if( ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !cp_csrf_valid() )
+    {
+        JSON::Error('The security token is missing or invalid; reload the page and try again');
+        exit;
+    }
+
     cp_exec($_REQUEST['r'] ?? '', '_xFunctionMissing');
 }
 else
@@ -37,7 +44,13 @@ function _xMogrifyTest()
 {
     global $C;
 
-    $C['magick_mogrify_path'] = $_REQUEST['magick_mogrify_path'];
+    $C['magick_mogrify_path'] = $_REQUEST['magick_mogrify_path'] ?? '';
+
+    if( !string_is_empty($C['magick_mogrify_path']) && !mogrify_path_ok($C['magick_mogrify_path']) )
+    {
+        return JSON::Warning('The mogrify path must be an absolute path ending in /mogrify, or in /magick followed by " mogrify"');
+    }
+
     check_image_resizer();
 
     if( $C['have_magick'] )
@@ -222,6 +235,8 @@ function _xUpdateExtractInstaller()
 
 function _xPatch()
 {
+    global $C;
+
     require_once 'dirdb.php';
 
     write_config($C);
@@ -494,6 +509,7 @@ function _xSavedLinkToplistsAdd()
     $v = Validator::Get();
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( !$v->Validate() )
     {
@@ -548,6 +564,7 @@ function _xSavedLinkToplistsEdit()
     $v = Validator::Get();
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( !$v->Validate() )
     {
@@ -1660,6 +1677,18 @@ function _xGlobalSettingsSave()
     require_once 'tracker.php';
     $v->Register(tdx_key_ok($_REQUEST['keyphrase'] ?? null), VT_IS_TRUE, "The 'Passphrase' field must be at least 16 characters and must not be the TradeX default");
 
+    // Values that are written into in.php/out.php or run through the shell
+    $v->Register(preg_match('~^\.?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$~i', (string)($_REQUEST['cookie_domain'] ?? '')) === 1, VT_IS_TRUE, "The 'Cookie Domain' field must be a host name");
+    $v->Register($_REQUEST['base_url'] ?? '', VT_VALID_HTTP_URL, "The 'TradeX URL' field must be a valid HTTP URL");
+    $v->Register($_REQUEST['trades_satisfied_url'] ?? '', VT_VALID_HTTP_URL, "The 'Trades Satisified URL' field must be a valid HTTP URL");
+    foreach( array('distrib_forces' => 'Forces', 'distrib_main' => 'Main', 'distrib_primary' => 'Primary Bonus', 'distrib_secondary' => 'Secondary Bonus', 'count_clicks' => 'Count Clicks') as $field => $label )
+    {
+        $v->Register(ctype_digit((string)($_REQUEST[$field] ?? '')), VT_IS_TRUE, "The '$label' field must be a whole number");
+    }
+    $v->Register(is_numeric($_REQUEST['fast_click'] ?? null), VT_IS_TRUE, "The 'Fast Click' field must be a number");
+    $v->Register(string_is_empty($_REQUEST['magick_mogrify_path'] ?? '') || mogrify_path_ok($_REQUEST['magick_mogrify_path']), VT_IS_TRUE, 'The mogrify path must be an absolute path ending in /mogrify, or in /magick followed by " mogrify"');
+    $v->Register(mogrify_options_ok($_REQUEST['magick_mogrify_options'] ?? ''), VT_IS_TRUE, 'The mogrify options may contain only letters, digits, spaces and + - " * . % : # , = /');
+
     if( !$v->Validate() )
     {
         return JSON::Warning(array(JSON_KEY_MESSAGE => 'Settings could not be saved; please fix the following items',
@@ -1825,6 +1854,7 @@ function _xToplistsAdd()
 
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File value cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( $_REQUEST['source'] == TOPLIST_SOURCE_FILE )
     {
@@ -1884,6 +1914,7 @@ function _xToplistsEdit()
 
     $v->Register($_REQUEST['outfile'], VT_NOT_EMPTY, 'The Output File field is required');
     $v->Register(is_dir($_REQUEST['outfile']), VT_IS_FALSE, 'The Output File value cannot point to a directory');
+    $v->Register(toplist_outfile_ok($_REQUEST['outfile'] ?? null), VT_IS_TRUE, 'The Output File must end in .html, .htm, .shtml, .txt, .js, .xml or .inc and must not be inside the TradeX data directories');
 
     if( $_REQUEST['source'] == TOPLIST_SOURCE_FILE )
     {

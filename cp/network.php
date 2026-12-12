@@ -21,6 +21,15 @@ require_once 'network-util.php';
 headers_no_cache();
 prepare_request();
 
+// Network requests must POST the site's login; the browser's control panel
+// cookie is never accepted here, so other sites cannot make an admin's
+// browser call _xSync
+if( ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !isset($_POST[CP_USERNAME_FIELD]) )
+{
+    echo 'Username and/or password invalid';
+    exit;
+}
+
 if( ($auth_error = cp_authenticate(false)) === true )
 {
     cp_exec($_REQUEST['r'], NETWORK_FNC_GET_STATS);
