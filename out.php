@@ -20,6 +20,7 @@ ob_start();
 // Visitor session helpers (signed JSON cookie)
 require_once __DIR__ . '/lib/tracker.php';
 
+@ini_set('display_errors', 'Off');
 @ini_set('memory_limit', -1);
 @set_time_limit(0);
 
@@ -36,6 +37,7 @@ $C = array('domain' => 'soft.jmb-soft.com',
 'trades_satisfied_url' => 'http://www.anandtech.com/',
 'flag_filter_no_image' => '1');
 /*#</CONFIG>*/
+$C = tdx_config('out', $C);
 
 
 // Globals
@@ -174,13 +176,13 @@ $trade['domain'] = $g_session['d'];
 
 
 // Skim percent set in URL (top priority)
-if( $_GET['s'] )
+if( !empty($_GET['s']) )
 {
     $skim = intval($_GET['s']);
 }
 
 // Skim scheme set in URL (second priority)
-else if( $_GET['ss'] )
+else if( !empty($_GET['ss']) && is_string($_GET['ss']) )
 {
     $skim = skim_from_scheme($_GET['ss'], $g_session['cl']);
 }
@@ -194,7 +196,7 @@ else
 
 // Flag to indicate if this click is going to a trade
 $to_trade = false;
-$is_first_click = $_GET['fc'] && $g_session['cl'] == 0;
+$is_first_click = !empty($_GET['fc']) && $g_session['cl'] == 0;
 if( !$is_first_click && $skim < 100 && mt_rand(1,100) >= $skim )
 {
     $to_trade = true;
@@ -336,8 +338,8 @@ if( $to_trade && file_exists("data/trade_stats/$send_to_trade") )
         if( $g_force_type == 'I' ) $r[7]++;
         if( $g_force_type == 'H' ) $r[8]++;
         fseek($fp, -$out_size, SEEK_CUR);
+        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $out_size);
     }
-    fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $out_size);
 
     flock($fp, LOCK_UN);
     fclose($fp);
@@ -356,8 +358,9 @@ $unique = $g_session['cl'] == 0;
 $g_session['cl']++;
 
 
-// Update click stats
-$click_items = 6;
+// Update click stats: raw, unique, proxy, to trades, click again (updated
+// below), then good/normal/bad country quality at 6 + cq
+$click_items = 8;
 $pack_arg = 'L' . $click_items;
 $click_size = $click_items * 4;
 $hour_offset = ($hour_now * $record_size) + (6 * 4);
@@ -380,7 +383,7 @@ if( file_exists($statsfile) )
         if( $to_trade ) $r[4]++;
         $r[6 + $g_session['cq']]++;
         fseek($fp, -$click_size, SEEK_CUR);
-        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6]), $click_size);
+        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $click_size);
     }
 
     // Seek to minute, read, update
@@ -394,7 +397,7 @@ if( file_exists($statsfile) )
         if( $to_trade ) $r[4]++;
         $r[6 + $g_session['cq']]++;
         fseek($fp, -$click_size, SEEK_CUR);
-        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6]), $click_size);
+        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $click_size);
     }
 
     flock($fp, LOCK_UN);
@@ -471,20 +474,6 @@ if( tdx_key_ok($C['keyphrase']) )
 tdx_session_write_file($session_file, $serialized);
 
 
-// Debug logging before redirect
-@mkdir('logs', 0755, true);
-$debug_fp = @fopen('logs/debug.log', 'a');
-if( $debug_fp )
-{
-    flock($debug_fp, LOCK_EX);
-    $debug_u = isset($_GET['u']) ? $_GET['u'] : 'NOT_SET';
-    $debug_t = isset($_GET['t']) ? $_GET['t'] : 'NOT_SET';
-    $to_trade_str = isset($to_trade) ? ($to_trade ? 'YES' : 'NO') : 'NOT_SET';
-    $send_to = isset($send_to_trade) ? $send_to_trade : 'NOT_SET';
-    fwrite($debug_fp, date('Y-m-d H:i:s') . "|t={$debug_t}|send_to={$send_to}|to_trade={$to_trade_str}|u_before={$debug_u}|");
-    flock($debug_fp, LOCK_UN);
-}
-
 // Send to URL
 if( !isset($_GET['u']) || empty($_GET['u']) || !is_string($_GET['u']) )
 {
@@ -522,15 +511,6 @@ if( !is_string($_GET['u']) || !preg_match('~^https?://~i', $_GET['u']) )
 if( $g_external_info )
 {
     $_GET['u'] .= (strpos($_GET['u'], '?') === false ? '?' : '&') . 'x=' . join('.', $g_session['ei']);
-}
-
-// Final log before redirect
-if( $debug_fp )
-{
-    flock($debug_fp, LOCK_EX);
-    fwrite($debug_fp, "u_after={$_GET['u']}|{$_SERVER['REMOTE_ADDR']}\n");
-    flock($debug_fp, LOCK_UN);
-    fclose($debug_fp);
 }
 
 // Ensure URL is properly encoded and safe

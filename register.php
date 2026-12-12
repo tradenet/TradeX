@@ -70,7 +70,7 @@ function _xRegisterShow()
     $t->Assign('g_categories', array_map('trim', file(FILE_CATEGORIES)));
 
     // Default new trade settings
-    $t->Assign('g_trade_defaults', unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS)));
+    $t->Assign('g_trade_defaults', trade_defaults_load());
 
     // Initialize errors array (will be overwritten if there are actual errors)
     if (!isset($t->vars['g_errors'])) {
@@ -203,7 +203,7 @@ function _xRegister()
         }
     }
 
-    $trade = array_merge($trade, unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS), array('allowed_classes' => false)));
+    $trade = array_merge($trade, trade_defaults_load());
     $password = $trade['password'] = get_random_password();
 
     $t->AssignByRef('g_trade', $trade);
@@ -238,7 +238,7 @@ function _xConfirmShow()
     {
         $db->Delete($_REQUEST['id'] ?? '');
 
-        $defaults = unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS));
+        $defaults = trade_defaults_load();
 
         require_once 'dirdb.php';
 

@@ -21,8 +21,11 @@ $C = array('dir_base' => '/home/soft/html/tradex',
 /*#</CONFIG>*/
 
 
+@ini_set('display_errors', 'Off');
+
 // Visitor session helpers (signed JSON cookie)
 require_once __DIR__ . '/lib/tracker.php';
+$C = tdx_config('image', $C);
 
 // Session variables
 $now = time();
@@ -52,14 +55,8 @@ $images = array('actions-16x16.png',
                 'detailed-16x16.png');
 
 header('Content-type: image/png');
-readfile($C['dir_base'] . '/cp/images/' . $images[array_rand($images)]);
+readfile(__DIR__ . '/cp/images/' . $images[array_rand($images)]);
 
-// Debug logging
-//$fp = fopen('logs/debug.log', 'a');
-//flock($fp, LOCK_EX);
-//fwrite($fp, "IMAGE|$now|{$_SERVER['REMOTE_ADDR']}|{$_SERVER['HTTP_REFERER']}|{$_SERVER['REQUEST_URI']}|{$_COOKIE['tdxsess']}|$serialized\n");
-//flock($fp, LOCK_UN);
-//fclose($fp);
 
 
 ?>

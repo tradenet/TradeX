@@ -15,8 +15,18 @@
 
 require_once 'includes/functions.php';
 
+// Toplist rebuild requested by the stats update (see stats_update()). It
+// runs without a login, so it needs the build token; cron uses
+// cp/cron.php --build-toplists instead.
 if( isset($_REQUEST['r']) && $_REQUEST['r'] == 'btl' )
 {
+    $token = toplist_build_token();
+    if( $token === '' || !is_string($_GET['k'] ?? null) || !hash_equals($token, $_GET['k']) )
+    {
+        http_response_code(403);
+        exit;
+    }
+
     build_all_toplists();
     return;
 }

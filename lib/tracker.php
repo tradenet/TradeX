@@ -25,6 +25,23 @@ define('TDX_REGEX_ENGINE', '~^[a-z0-9.\-]{1,64}$~');
 define('TDX_MAX_LIST', 200);
 
 // A passphrase is usable if it is long enough and is not the public default
+// Settings saved by the control panel live in data/tracker-config.php,
+// generated with var_export(). The block at the top of each script only
+// holds defaults, so the scripts are never rewritten.
+define('TDX_CONFIG_FILE', dirname(__DIR__) . '/data/tracker-config.php');
+
+function tdx_config($script, $defaults)
+{
+    $saved = is_file(TDX_CONFIG_FILE) ? include TDX_CONFIG_FILE : null;
+
+    if( is_array($saved) && isset($saved[$script]) && is_array($saved[$script]) )
+    {
+        return array_merge($defaults, $saved[$script]);
+    }
+
+    return $defaults;
+}
+
 function tdx_key_ok($key)
 {
     return is_string($key) && strlen($key) >= 16 && $key !== TDX_DEFAULT_KEYPHRASE;

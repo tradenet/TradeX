@@ -126,6 +126,7 @@ function _xSync()
     if( isset($settings[NETWORK_SYNC_SEARCH_ENGINES]) && is_string($settings[NETWORK_SYNC_SEARCH_ENGINES]) )
     {
         file_write(FILE_SEARCH_ENGINES, $settings[NETWORK_SYNC_SEARCH_ENGINES]);
+        write_tracker_config();
     }
 
 

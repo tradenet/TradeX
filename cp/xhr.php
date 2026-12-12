@@ -437,7 +437,7 @@ function _xSavedLinkToplistsEditShow()
     // Unserialize link_ids so the dialog multi-select pre-selects correctly
     if( !empty($item['link_ids']) && is_string($item['link_ids']) )
     {
-        $item['link_ids'] = unserialize($item['link_ids']) ?: array();
+        $item['link_ids'] = unserialize($item['link_ids'], array('allowed_classes' => false)) ?: array();
     }
 
     JSON::Success(array(JSON_KEY_DIALOG => _xIncludeCapture('saved-links-toplist-add.php', $item)));
@@ -476,7 +476,7 @@ function _xSavedLinkToplistsEdit()
     // and causing unserialize() to fail when the dialog template tries to read them.
     if( !empty($_REQUEST['link_ids']) && is_string($_REQUEST['link_ids']) )
     {
-        $_REQUEST['link_ids'] = unserialize($_REQUEST['link_ids']) ?: array();
+        $_REQUEST['link_ids'] = unserialize($_REQUEST['link_ids'], array('allowed_classes' => false)) ?: array();
     }
 
     JSON::Success(array(JSON_KEY_MESSAGE    => 'Saved link toplist has been updated',
@@ -959,7 +959,9 @@ function _xTradesExport()
     $lines = array();
     foreach( $db->RetrieveAll() as $trade )
     {
-        $lines[] = preg_replace('~\{\$([a-z_]+)\}~e', '$trade[\'$1\']', $_REQUEST['format']);
+        // {$field} is replaced with the trade's value (the /e modifier this
+        // used was removed in PHP 7)
+        $lines[] = preg_replace_callback('~\{\$([a-z_]+)\}~', function($m) use ($trade) { return (string)($trade[$m[1]] ?? ''); }, (string)($_REQUEST['format'] ?? ''));
     }
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Export data has been generated',
@@ -975,7 +977,7 @@ function _xTradesDefaultsShow($message = null)
                   'default' => true,
                   'bulk' => false);
 
-    $data = unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS));
+    $data = trade_defaults_load();
 
     JSON::Success(array(JSON_KEY_MESSAGE => $message,
                         JSON_KEY_DIALOG => _xIncludeCapture('trades-add.php', $data, $vars)));
@@ -999,7 +1001,7 @@ function _xTradesBulkAddShow($message = null)
                   'default' => false,
                   'bulk' => true);
 
-    $data = unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS));
+    $data = trade_defaults_load();
 
     JSON::Success(array(JSON_KEY_MESSAGE => $message,
                         JSON_KEY_DIALOG => _xIncludeCapture('trades-add.php', $data, $vars)));
@@ -1098,7 +1100,7 @@ function _xTradesAddShow($message = null)
                   'default' => false,
                   'bulk' => false);
 
-    $data = unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS));
+    $data = trade_defaults_load();
 
     JSON::Success(array(JSON_KEY_MESSAGE => $message,
                         JSON_KEY_DIALOG => _xIncludeCapture('trades-add.php', $data, $vars)));
@@ -1558,9 +1560,7 @@ function _xGlobalSettingsSave()
 
     $v = Validator::Get();
 
-    $v->Register(FILE_IN_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_IN_PHP . ' script must have 666 permissions');
-    $v->Register(FILE_OUT_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_OUT_PHP . ' script must have 666 permissions');
-    $v->Register(FILE_IMAGE_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_IMAGE_PHP . ' script must have 666 permissions');
+    $v->Register(DIR_DATA, VT_FILE_IS_WRITEABLE, 'The ' . DIR_DATA . ' folder must be writable by the web server');
 
     foreach( $required as $field => $label )
     {
@@ -1819,10 +1819,10 @@ function _xToplistsEditShow()
     $db = new ToplistsDB();
     $data = $db->Retrieve($_REQUEST['toplist_id']);
 
-    $data['req_field'] = unserialize($data['req_field']);
-    $data['req_operator'] = unserialize($data['req_operator']);
-    $data['req_value'] = unserialize($data['req_value']);
-    $data['trade_sources'] = unserialize($data['trade_sources']);
+    $data['req_field'] = unserialize($data['req_field'], array('allowed_classes' => false));
+    $data['req_operator'] = unserialize($data['req_operator'], array('allowed_classes' => false));
+    $data['req_value'] = unserialize($data['req_value'], array('allowed_classes' => false));
+    $data['trade_sources'] = unserialize($data['trade_sources'], array('allowed_classes' => false));
 
     JSON::Success(array(JSON_KEY_DIALOG => _xIncludeCapture('toplists-add.php', $data)));
 }
@@ -1866,10 +1866,10 @@ function _xToplistsEdit()
     $db = new ToplistsDB();
     $db->Update($_REQUEST['toplist_id'], $_REQUEST);
 
-    $_REQUEST['trade_sources'] = unserialize($_REQUEST['trade_sources']);
-    $_REQUEST['req_field'] = unserialize($_REQUEST['req_field']);
-    $_REQUEST['req_operator'] = unserialize($_REQUEST['req_operator']);
-    $_REQUEST['req_value'] = unserialize($_REQUEST['req_value']);
+    $_REQUEST['trade_sources'] = unserialize($_REQUEST['trade_sources'], array('allowed_classes' => false));
+    $_REQUEST['req_field'] = unserialize($_REQUEST['req_field'], array('allowed_classes' => false));
+    $_REQUEST['req_operator'] = unserialize($_REQUEST['req_operator'], array('allowed_classes' => false));
+    $_REQUEST['req_value'] = unserialize($_REQUEST['req_value'], array('allowed_classes' => false));
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Toplist has been successfully updated',
                         JSON_KEY_ROW => _xIncludeCapture('toplists-tr.php', $_REQUEST),
@@ -2349,8 +2349,7 @@ function _xSearchEnginesSave()
 
     $v =& Validator::Get();
     $v->Register(FILE_SEARCH_ENGINES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_SEARCH_ENGINES . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_IN_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_IN_PHP . ' script must have 666 permissions');
-    $v->Register(FILE_OUT_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_OUT_PHP . ' script must have 666 permissions');
+    $v->Register(DIR_DATA, VT_FILE_IS_WRITEABLE, 'The ' . DIR_DATA . ' folder must be writable by the web server');
 
     if( !$v->Validate() )
     {
@@ -2358,35 +2357,11 @@ function _xSearchEnginesSave()
                                    JSON_KEY_WARNINGS => $v->GetErrors()));
     }
 
-    $domains = array();
-    $params = array();
-    $engines = string_remove_blank_lines(str_replace("'", '', $_REQUEST['engines']));
+    $engines = string_remove_blank_lines(str_replace("'", '', (string)($_REQUEST['engines'] ?? '')));
 
-    foreach( explode(STRING_LF_UNIX, $engines) as $line )
-    {
-        $parts = explode('|', $line, 2);
-        if( count($parts) < 2 )
-        {
-            continue;
-        }
-        list($domain, $param) = $parts;
-        $domains[] = $domain;
-        $params[] = $param;
-    }
-
-    // Update the in.php file
-    $in = file_get_contents(FILE_IN_PHP);
-    $in = preg_replace(array('~/\*#<ENGINES>\*/.*?/\*#</ENGINES>\*/~',
-                             '~/\*#<ENGINE_PARAMS>\*/.*?/\*#</ENGINE_PARAMS>\*/~'),
-                       array('/*#<ENGINES>*/' . (count($domains) ? "'" . join("','", $domains) . "'" : '') . '/*#</ENGINES>*/',
-                             '/*#<ENGINE_PARAMS>*/' . (count($params) ? "'" . join("','", $params) . "'" : '') . '/*#</ENGINE_PARAMS>*/'),
-                       $in);
-
-    file_write(FILE_IN_PHP, $in, null);
-
-
-    // Update the search_engines file
+    // Update the search_engines file, then the settings in.php reads
     file_write(FILE_SEARCH_ENGINES, $engines);
+    write_tracker_config();
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Search engines have been successfully updated',
                         JSON_KEY_DIALOG => _xIncludeCapture('search-engines.php')));

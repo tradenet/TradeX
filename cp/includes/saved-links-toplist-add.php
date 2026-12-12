@@ -40,7 +40,7 @@
           }
           elseif( is_string($item['link_ids']) )
           {
-              $selected_link_ids = unserialize($item['link_ids']) ?: array();
+              $selected_link_ids = unserialize($item['link_ids'], array('allowed_classes' => false)) ?: array();
           }
       }
 

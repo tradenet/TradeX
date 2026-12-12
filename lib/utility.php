@@ -1203,7 +1203,7 @@ function stats_minute_update($now, $last, $n_date, $l_date)
         {
             require_once 'http.php';
             $http = new HTTP();
-            $http->GET("{$C['base_url']}/cp/index.php?r=btl");
+            $http->GET("{$C['base_url']}/cp/index.php?r=btl&k=" . toplist_build_token());
         }
     }
 }
@@ -1376,7 +1376,7 @@ function network_stats_cache_remove($domain)
 {
     require_once 'stats.php';
 
-    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
     if( !is_array($cache) ) $cache = array();
 
     unset($cache[$domain]);
@@ -1449,6 +1449,18 @@ function toplist_delete($toplist_ids)
     {
         $db->Delete($toplist_id);
     }
+}
+
+// Token that lets the stats update ask cp/index.php?r=btl to rebuild the
+// toplists without logging in. Empty (no HTTP rebuilds) until the
+// passphrase is set.
+function toplist_build_token()
+{
+    global $C;
+
+    require_once 'tracker.php';
+
+    return tdx_key_ok($C['keyphrase'] ?? null) ? hash_hmac('sha256', 'build-toplists', $C['keyphrase']) : '';
 }
 
 function build_all_toplists()
@@ -1538,10 +1550,10 @@ function build_toplist($toplist)
     $toplist['groups'] = empty($toplist['groups']) ? null : explode(',', $toplist['groups']);
 
     // Prepare requirements & sources
-    $toplist['trade_sources'] = unserialize($toplist['trade_sources']);
-    $toplist['req_field'] = unserialize($toplist['req_field']);
-    $toplist['req_operator'] = unserialize($toplist['req_operator']);
-    $toplist['req_value'] = unserialize($toplist['req_value']);
+    $toplist['trade_sources'] = unserialize($toplist['trade_sources'], array('allowed_classes' => false));
+    $toplist['req_field'] = unserialize($toplist['req_field'], array('allowed_classes' => false));
+    $toplist['req_operator'] = unserialize($toplist['req_operator'], array('allowed_classes' => false));
+    $toplist['req_value'] = unserialize($toplist['req_value'], array('allowed_classes' => false));
 
 
     // Sort
@@ -1688,7 +1700,7 @@ function build_saved_links_toplist($config)
     if( $config['source_type'] == 'specific_links' && !empty($config['link_ids']) )
     {
         $ids_raw = $config['link_ids'];
-        $link_ids = is_array($ids_raw) ? $ids_raw : (unserialize($ids_raw) ?: array());
+        $link_ids = is_array($ids_raw) ? $ids_raw : (unserialize($ids_raw, array('allowed_classes' => false)) ?: array());
         $raw_links = array();
         foreach( $link_ids as $lid )
         {
@@ -1906,20 +1918,23 @@ function get_config_defaults()
 
     require_once 'mailer.php';
 
-    $domain = domain_from_url('http://' . $_SERVER['HTTP_HOST']);
+    $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $path = preg_replace('~/(cp/.*|[^/]*\.php.*)$~', '', (string)($_SERVER['REQUEST_URI'] ?? ''));
+    $domain = domain_from_url('http://' . $host);
 
     $defaults = array();
     $defaults['site_name'] = $domain;
-    $defaults['traffic_url'] = 'http://' . $_SERVER['HTTP_HOST'] . '/index.shtml';
-    $defaults['base_url'] = 'http://' . $_SERVER['HTTP_HOST'] . preg_replace('~/cp/.*~', '', $_SERVER['REQUEST_URI']);
+    $defaults['traffic_url'] = 'http://' . $host . '/index.shtml';
+    $defaults['base_url'] = 'http://' . $host . $path;
     $defaults['cookie_domain'] = $domain;
-    $defaults['cookie_path'] = preg_replace('~/cp/.*~', '', $_SERVER['REQUEST_URI']);
+    // An install at the web root has an empty path; the cookie path is then /
+    $defaults['cookie_path'] = $path === '' ? '/' : $path;
     $defaults['keyphrase'] = bin2hex(random_bytes(16));
     $defaults['email_address'] = 'webmaster@' . $domain;
     $defaults['email_name'] = $domain;
     $defaults['date_format'] = 'm-d-Y';
     $defaults['time_format'] = 'h:i:s';
-    $defaults['email_method'] = MAILER_METHOD_PHP;
+    $defaults['email_method'] = defined('MAILER_METHOD_PHP') ? MAILER_METHOD_PHP : 'PHP mail() function';
     $defaults['captcha_min'] = '4';
     $defaults['captcha_max'] = '6';
     $defaults['flag_captcha_words'] = '1';
@@ -3249,4 +3264,40 @@ if( !function_exists('array_combine') )
         return $out;
     }
 }
+
+// New trade defaults saved from the control panel (always an array)
+function trade_defaults_load()
+{
+    $data = @unserialize((string)@file_get_contents(FILE_NEW_TRADE_DEFAULTS), array('allowed_classes' => false));
+
+    return is_array($data) ? $data : array();
+}
+
+// Fill settings missing from lib/config.php (an install whose Global Settings
+// were never saved, or a setting added by an update) with their defaults, so
+// a missing key cannot stop a request. base_url stays unset until the first
+// save, since the control panel uses that to spot a new install, and so does
+// keyphrase, whose default is random.
+function config_fill_defaults()
+{
+    global $C;
+
+    if( !isset($C) || !is_array($C) )
+    {
+        return;
+    }
+
+    $saved = $C;
+    get_config_defaults();
+
+    foreach( array('base_url', 'keyphrase') as $key )
+    {
+        if( !array_key_exists($key, $saved) )
+        {
+            unset($C[$key]);
+        }
+    }
+}
+
+config_fill_defaults();
 ?>

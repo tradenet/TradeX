@@ -287,13 +287,16 @@ function tracker_needs_setup()
         return true;
     }
 
-    foreach( array(FILE_IN_PHP, FILE_OUT_PHP, FILE_IMAGE_PHP) as $file )
+    // Write data/tracker-config.php when it is missing or does not match the
+    // saved settings (for example after upgrading from a version that kept
+    // the settings inside in.php, out.php and image.php)
+    foreach( array('in', 'out', 'image') as $script )
     {
-        $code = @file_get_contents($file);
+        $config = tdx_config($script, array());
 
-        if( $code === false || !preg_match("~'keyphrase' => '([^']*)'~", $code, $matches) || !tdx_key_ok($matches[1]) )
+        if( ($config['keyphrase'] ?? null) !== $C['keyphrase'] )
         {
-            return true;
+            return !write_tracker_config();
         }
     }
 
@@ -370,68 +373,81 @@ function write_config($settings)
     flock($fp, LOCK_UN);
     fclose($fp);
 
-    $in_settings = config_block(array('cookie_domain' => $C['cookie_domain'] ?? '',
-                                      'domain' => $C['domain'] ?? '',
-                                      'keyphrase' => $C['keyphrase'] ?? '',
-                                      'flag_filter_no_image' => $C['flag_filter_no_image'] ?? ''));
-
-    $out_settings = config_block(array('domain' => $C['cookie_domain'] ?? '',
-                                       'keyphrase' => $C['keyphrase'] ?? '',
-                                       'distrib_forces' => $C['distrib_forces'] ?? '',
-                                       'distrib_main' => $C['distrib_main'] ?? '',
-                                       'distrib_primary' => $C['distrib_primary'] ?? '',
-                                       'distrib_secondary' => $C['distrib_secondary'] ?? '',
-                                       'count_clicks' => $C['count_clicks'] ?? '',
-                                       'fast_click' => $C['fast_click'] ?? '',
-                                       'trades_satisfied_url' => $C['trades_satisfied_url'] ?? '',
-                                       'flag_filter_no_image' => $C['flag_filter_no_image'] ?? '',
-                                       'flag_signed_urls' => $C['flag_signed_urls'] ?? 0));
-
-    $img_settings = config_block(array('dir_base' => DIR_BASE,
-                                       'domain' => $C['cookie_domain'] ?? '',
-                                       'keyphrase' => $C['keyphrase'] ?? ''));
-
-    // Write settings to in.php (preg_replace_callback, so $ and \ in the
-    // block are not treated as back-references)
-    $in = string_format_lf(file_get_contents(FILE_IN_PHP));
-    $in = config_block_replace($in, $in_settings);
-    if( version_compare(PHP_VERSION, '5.1.0', '>=') )
+    // Apply the saved settings now rather than after OPcache revalidates
+    if( function_exists('opcache_invalidate') )
     {
-        $timezone = var_export(date_default_timezone_get(), true);
-        $in = preg_replace_callback('~/?/?date_default_timezone_set\(\'.*?\'\);~', function() use ($timezone) { return "date_default_timezone_set($timezone);"; }, $in);
-        $in = str_replace('//date_default_timezone_set($timezone);', 'date_default_timezone_set($timezone);', $in);
-        $in = str_replace('//$timezone = date_default_timezone_get();', '$timezone = date_default_timezone_get();', $in);
-    }
-    file_write(FILE_IN_PHP, $in, null);
-
-    // Write settings to out.php
-    $out = string_format_lf(file_get_contents(FILE_OUT_PHP));
-    file_write(FILE_OUT_PHP, config_block_replace($out, $out_settings), null);
-
-    // Write settings to image.php
-    $img = string_format_lf(file_get_contents(FILE_IMAGE_PHP));
-    file_write(FILE_IMAGE_PHP, config_block_replace($img, $img_settings), null);
-}
-
-// PHP source for a tracker script's settings: $C = array(...); with every
-// value exported as a string literal
-function config_block($values)
-{
-    $lines = array();
-    foreach( $values as $key => $val )
-    {
-        $lines[] = var_export((string)$key, true) . ' => ' . var_export((string)$val, true);
+        @opcache_invalidate(DIR_LIB . '/config.php', true);
     }
 
-    return '$C = array(' . join(",\n", $lines) . ');';
+    // Settings used by in.php, out.php and image.php
+    write_tracker_config();
 }
 
-function config_block_replace($code, $block)
+// Write data/tracker-config.php, the settings of in.php, out.php and
+// image.php, with var_export() (written to a temporary file and renamed
+// into place). The scripts themselves are never rewritten.
+function write_tracker_config()
 {
-    return preg_replace_callback('~/\*#<CONFIG>\*/(.*?)/\*#</CONFIG>\*/~msi',
-                                 function() use ($block) { return "/*#<CONFIG>*/\n" . $block . "\n/*#</CONFIG>*/"; },
-                                 $code);
+    global $C;
+
+    require_once 'tracker.php';
+
+    // Search engines: one "domain|query parameter" per line
+    $engines = array();
+    $params = array();
+    foreach( explode("\n", str_replace("\r", '', (string)@file_get_contents(FILE_SEARCH_ENGINES))) as $line )
+    {
+        $parts = explode('|', trim($line), 2);
+        if( count($parts) == 2 && $parts[0] !== '' )
+        {
+            $engines[] = $parts[0];
+            $params[] = $parts[1];
+        }
+    }
+
+    $str = function($key) use (&$C) { return (string)($C[$key] ?? ''); };
+
+    $config = array('in' => array('cookie_domain' => $str('cookie_domain'),
+                                  'domain' => $str('domain'),
+                                  'keyphrase' => $str('keyphrase'),
+                                  'flag_filter_no_image' => $str('flag_filter_no_image'),
+                                  'timezone' => date_default_timezone_get(),
+                                  'engines' => $engines,
+                                  'engine_params' => $params),
+                    'out' => array('domain' => $str('cookie_domain'),
+                                   'keyphrase' => $str('keyphrase'),
+                                   'distrib_forces' => $str('distrib_forces'),
+                                   'distrib_main' => $str('distrib_main'),
+                                   'distrib_primary' => $str('distrib_primary'),
+                                   'distrib_secondary' => $str('distrib_secondary'),
+                                   'count_clicks' => $str('count_clicks'),
+                                   'fast_click' => $str('fast_click'),
+                                   'trades_satisfied_url' => $str('trades_satisfied_url'),
+                                   'flag_filter_no_image' => $str('flag_filter_no_image'),
+                                   'flag_signed_urls' => $str('flag_signed_urls')),
+                    'image' => array('domain' => $str('cookie_domain'),
+                                     'keyphrase' => $str('keyphrase')));
+
+    $code = "<?php\n// Generated by the TradeX control panel from Global Settings and Search\n// Engines; saving either one rewrites this file. Do not edit.\nreturn " . var_export($config, true) . ";\n";
+
+    $temp = TDX_CONFIG_FILE . '.' . bin2hex(random_bytes(6)) . '.tmp';
+    if( file_put_contents($temp, $code, LOCK_EX) === false || !rename($temp, TDX_CONFIG_FILE) )
+    {
+        @unlink($temp);
+        trigger_error('Could not write ' . TDX_CONFIG_FILE . '; check that the data folder is writable', E_USER_WARNING);
+        return false;
+    }
+
+    @chmod(TDX_CONFIG_FILE, 0644);
+
+    if( function_exists('opcache_invalidate') )
+    {
+        @opcache_invalidate(TDX_CONFIG_FILE, true);
+    }
+
+    return true;
 }
+
 
 function load_countries()
 {

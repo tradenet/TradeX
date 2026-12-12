@@ -3,6 +3,7 @@
 **Prepared:** 2026-12-11
 **Phase 1 completed:** 2026-12-11 on branch `security-phase1`
 **Phase 2 completed:** 2026-12-12 on branch `security-phase2`
+**Phase 3 completed:** 2026-12-12 on branch `security-phase3`
 **Codebase:** `/home/gordon/TradeX`
 **Scope:** Security review of the PHP 8 port (flat-file storage, no database) as of commit `f9e4bca`
 **Companions:** `TGPX-Phoenix/SECURITY-PLAN.md` and `LinkX/SECURITY-PLAN.md`. TradeX shares the JMB template compiler and control-panel style, but stores everything in files under `data/`, so many issues differ.
@@ -44,10 +45,12 @@
 | 9 | MEDIUM | 2 | ✅ | Network sync: peer admin passwords stored in plain text, `unserialize()` of peer responses, client broken on PHP 8 | `lib/network-util.php`, `cp/network.php`, `cp/xhr.php`, `lib/utility.php` |
 | 10 | MEDIUM | 2 | ✅ | Auto-update downloads over plain HTTP from `jmbsoft.com` and unpacks files anywhere | `cp/xhr.php`, `lib/utility.php` |
 | 11 | MEDIUM | 2 | ✅ | Open redirect through `out.php?u=` | `out.php` |
-| 12 | MEDIUM | 3 | ⬜ | Unauthenticated `cp/index.php?r=btl` rebuilds every toplist | `cp/index.php` |
-| 13 | LOW | 3 | ⬜ | Error output and logging: `display_errors` on, paths shown in the control panel, `out.php` writes a debug log of every click | `lib/global.php`, `out.php` |
-| 14 | LOW | 3 | ⬜ | Deployment hygiene: self-modifying `in.php`/`out.php`/`image.php` (mode 666), live data tracked in git, utilities in the web root, `test-*.php` files | repo root, `utilities/`, `.gitignore` |
-| 15 | LOW | 3 | ⬜ | Smaller items: weak trade reset tokens, no trade login rate limit, `/e` regex modifier, stray `return` block in `utility.php`, other PHP 8 breakage | several |
+| 12 | MEDIUM | 3 | ✅ | Unauthenticated `cp/index.php?r=btl` rebuilds every toplist | `cp/index.php` |
+| 13 | LOW | 3 | ✅ | Error output and logging: `display_errors` on, paths shown in the control panel, `out.php` writes a debug log of every click | `lib/global.php`, `out.php` |
+| 14 | LOW | 3 | ✅ ¹ | Deployment hygiene: self-modifying `in.php`/`out.php`/`image.php` (mode 666), live data tracked in git, utilities in the web root, `test-*.php` files | repo root, `utilities/`, `.gitignore` |
+| 15 | LOW | 3 | ✅ | Smaller items: weak trade reset tokens, no trade login rate limit, `/e` regex modifier, stray `return` block in `utility.php`, other PHP 8 breakage | several |
+
+¹ Done except moving live data out of git, which needs a migration step on each server; see Issue 14.
 
 ---
 
@@ -459,6 +462,12 @@ already has `--build-toplists`.
 Remove the `btl` branch, or require a secret token from the config (`hash_equals`) for HTTP-triggered builds, and
 document the cron command instead.
 
+**Done:**
+- `btl` now needs `k=`, an HMAC-SHA256 of `build-toplists` keyed with the passphrase (`toplist_build_token()`), compared with `hash_equals()`. Without it the request gets 403 and nothing is built.
+- The control panel's own background rebuild (the stats page requests `btl` after the rebuild interval) sends the token. Before the passphrase is set there is no token, so HTTP rebuilds stay off; cron (`cp/cron.php --build-toplists`) is unchanged.
+
+Tested: no `k`, a wrong `k` and an array `k` got 403 and left the toplist time file alone; the right token got 200 and rebuilt.
+
 ---
 
 ## Issue 13 — LOW: Error Output and Debug Logging
@@ -471,6 +480,13 @@ document the cron command instead.
 
 Turn `display_errors` off, log details only, and escape what is shown. Remove the `out.php` debug log and the CSP `error_log()` lines, or put them behind a `DEBUG` constant that defaults to off.
 
+**Done:**
+- `lib/global.php` turns `display_errors` off and sends PHP's own errors (uncaught exceptions, `TypeError`s) to `logs/error.log`. `in.php`, `out.php` and `image.php` also turn it off, since they do not load `global.php`.
+- The control panel still shows the handler's message, escaped, with the file path relative to the TradeX folder. Visitors get the generic message.
+- The `out.php` debug log, the commented-out debug lines in `in.php` and `image.php`, and the CSP `error_log()` calls are removed.
+
+Tested: a click writes no `logs/debug.log` and redirects as before, no CSP lines are logged, and a control-panel error shows `cp/xhr.php on line …` escaped.
+
 ---
 
 ## Issue 14 — LOW: Deployment Hygiene
@@ -479,6 +495,16 @@ Turn `display_errors` off, log details only, and escape what is shown. Remove th
 - **Live data in git.** `data/cp_user`, `data/trades/`, `data/new_trade_defaults`, `data/countries` and the stats files are tracked, so `git pull` on a live site conflicts with, or overwrites, real data. Ship them as `*.dist` templates that an install step copies, and ignore `data/` (with exceptions for `.htaccess`).
 - **Utilities in the web root.** `utilities/reset-access.php` gives anyone a new admin password if it is copied into `cp/` as the docs describe; `cp/index.php` refuses to run while it exists there, which helps but only after the fact. `utilities/history-fixer.php` uses the undefined `DIR_SYSTEM`. Make both CLI-only (`PHP_SAPI !== 'cli'` → 404), with `--confirm` for the reset.
 - **Leftover test scripts.** `test-compile.php`, `test-compiled-output.php`, `test-redirect.php` and `test-template.php` sit in the web root (ignored by git, so they only matter on servers deployed by copying). Delete them or move them under `tests/` with a deny rule.
+
+**Done:**
+- **Tracker settings** are written to `data/tracker-config.php` (`write_tracker_config()`: `var_export()`, temp file and rename, mode 644, cleared from OPcache). `in.php`, `out.php` and `image.php` read it through `tdx_config()` in `lib/tracker.php`, over their built-in defaults, and are never rewritten, so they no longer need mode 666 and saving settings leaves the git tree clean. The file holds each script's settings, plus the timezone and search-engine list for `in.php`. Search-engine edits and network sync rewrite it. The file is ignored by git.
+- **Upgrade:** if the file is missing, or a script's passphrase does not match the control panel's, the next control-panel page writes it. Without the file the scripts fall back to their defaults (no cookies with the default passphrase, per Issue 3).
+- **`utilities/reset-access.php`** works from the shell (`php utilities/reset-access.php --confirm`). In a browser it runs only from `cp/`, deletes itself after one use, and warns if it cannot. Either way it writes a bcrypt hash, ends all sessions and clears login lockouts. **`utilities/history-fixer.php`** is CLI-only and its paths are fixed. The installation guides describe the shell step and drop the 666 rows for the tracker scripts.
+
+**Not done (decisions for the maintainer):**
+- **Live data in git.** 85 files under `data/` plus `lib/config.php` are tracked. Untracking them in a commit would make `git pull` **delete** those files on every server that pulls it. A safe move needs a migration: ship `*.dist` copies, have an install/upgrade script copy any missing file into place, and only then untrack the live files (servers back up `data/` and `lib/config.php` before that pull). Left for a separate change.
+- **`test-*.php`** files were left where they are; they are untracked, and deleting them is the owner's call.
+- No root `.htaccess` was added, because servers may already have their own one (untracked) that a pull would conflict with.
 
 ---
 
@@ -501,6 +527,52 @@ Turn `display_errors` off, log details only, and escape what is shown. Remove th
   - `get_config_defaults()` lacked several settings (`flag_allow_select_category`, `flag_register_email_*`, `dec_point`, SMTP fields and others), which crashed `register.php` on installs whose settings were never saved.
   - `cp_exec()` passed request text as function arguments, and called `trigger_error(E_USER_ERROR)` (deprecated in PHP 8.4); see Issue 6.
   - `HTTP` could not fetch `https://` or IP-literal URLs; see Issue 7.
+
+**Done:**
+- **Random IDs.** The forgotten-password confirmation ID is `bin2hex(random_bytes(16))`. The captcha session is `bin2hex(random_bytes(20))`, and its codes and words come from `random_int()`.
+- **Trade login rate limit.** Done in Phase 1 (Issue 4).
+- **`/e` regexes.** `_xTradesExport` and the three in `Mailer::EncodeQ()` use `preg_replace_callback()`. Trade export works again, and only `{$field}` is substituted.
+- **`out.php`.** The minute out-stats write is inside the length check. `s`, `ss` and `fc` are read with `empty()`, and `ss` must be a string. The click record is read and written as 8 values, so the good/normal/bad counters at `6 + cq` are stored. The in-record was already 6 values with quality at `4 + cq`, which is correct.
+- **`unserialize()`.** All remaining calls pass `allowed_classes => false`. The network stats cache allows only `StatsOverall`. New trade defaults are read through `trade_defaults_load()`, which always returns an array.
+- **Strict comparisons.** The forgotten-password e-mail check uses `===`, and the captcha code is compared as strings.
+- **Missing settings.** `config_fill_defaults()` runs when `lib/utility.php` loads and fills any setting missing from `lib/config.php` from `get_config_defaults()`. It leaves `base_url` and `keyphrase` unset, so the control panel still sees a new install. `get_config_defaults()` works without `HTTP_HOST` (cron) and uses `/` as the cookie path at the web root. `write_config()` clears `lib/config.php` from OPcache.
+- Found while testing Phase 3 (fixed):
+  - The trade-stats login and forgot-password pages stopped with "A fatal error has occurred" whenever `domain` or `email` was missing from the request, which is every first visit. The templates print those fields, and the undefined key is a warning that the error handler treats as fatal. `trade-stats.php` now sets missing or array fields to `''`.
+  - `Captcha::Verify()` cleared its cookie with `setcookie(…, null)`. That is deprecated in PHP 8.1, so a **correct** captcha ended registration with the error page.
+  - `trade-stats.php?domain[]=` was a `TypeError` (HTTP 500).
+- Left as they are:
+  - `Mailer::EncodeQ('comment')` falls through to the text case and encodes `=` twice. Upstream PHPMailer does the same, and TradeX never calls it that way.
+  - The control-panel CSP has `form-action 'self'`. The **network login** form (`#form-network-login`) posts to another TradeX site, so browsers that enforce `form-action` will probably block it. If that matters, add the peer origins or drop `form-action` for that page.
+  - Issue 9's suggestion of a per-peer API key instead of the admin password is still open.
+
+Tested:
+
+| Suite | What it covers | Passed |
+|---|---|---|
+| `t15_http` | Issue 15 | 28 |
+| `t14_http` | Issue 14 | 16 |
+| `t14b_util` | Issue 14 utilities, three runs | 15 |
+| `t3_http` | | 20 |
+| `t3_default` | | 12 |
+| `t4_http` | | 33 |
+| `t6_http` | | 32 |
+| `t7_http` | | 16 |
+| `t8_http` | | 17 |
+| `t9_http` | Network over TLS | 16 |
+| `t11_http` | | 16 |
+| Unit checks | | 26 |
+| `csrf.js` | | 6 |
+
+The `t15_http` checks:
+- Array and missing fields on every trade-stats action, and the strict e-mail match.
+- The 32-hex confirmation ID and the 40-hex captcha session.
+- Captcha refused without a cookie or with an array, and accepted with the right code.
+- Trade export and EncodeQ.
+- Click quality counted exactly once, and an array `ss`.
+- Trade defaults, add and bulk-add dialogs, toplist add and edit, and a serialized object in the defaults file ignored.
+- Defaults from the CLI, and `cron.php --build-toplists`.
+
+A fresh install with no saved settings still leaves `base_url` unset.
 
 ---
 

@@ -216,18 +216,6 @@
                 <td>templates/_compiled directory</td>
                 <td align="center">777</td>
               </tr>
-              <tr bgcolor="#ececec">
-                <td>in.php file</td>
-                <td align="center">666</td>
-              </tr>
-              <tr bgcolor="#ffffff">
-                <td>out.php file</td>
-                <td align="center">666</td>
-              </tr>
-              <tr bgcolor="#ececec">
-                <td>image.php file</td>
-                <td align="center">666</td>
-              </tr>
               <tr bgcolor="#ffffff">
                 <td>lib/config.php file</td>
                 <td align="center">666</td>
@@ -254,6 +242,14 @@
         <br />
 
         <li>
+          If you can log in to your server with a shell (SSH), set the control panel login by running this command in the TradeX directory, then skip to the step after the next three:
+          <div class="mono">php utilities/reset-access.php --confirm</div>
+          It prints the username and password. Otherwise, use the browser method in the next three steps.
+        </li>
+
+        <br />
+
+        <li>
           From the utilities directory of the TradeX software distribution upload the reset-access.php script to the cp directory of your TradeX installation.
         </li>
 
@@ -267,8 +263,9 @@
         <br />
 
         <li>
-          The reset-access.php script will generate a username and password for the TradeX control panel.  Before you can access the control panel, delete the reset-access.php script
-          from your server.  Be sure to write down the username and password before you click on the link to access the TradeX control panel.
+          The reset-access.php script will generate a username and password for the TradeX control panel, and then delete itself so that it can only be used once.  If the page
+          says it could not delete itself, delete cp/reset-access.php from your server: the control panel will not run while it is there.  Be sure to write down the username and
+          password before you click on the link to access the TradeX control panel.
         </li>
 
         <br />

@@ -14,7 +14,9 @@
 // limitations under the License.
 
 // Set PHP configuration options
-@ini_set('display_errors', 'On');
+// Errors are logged to logs/error.log, never shown with paths to visitors
+@ini_set('display_errors', 'Off');
+@ini_set('log_errors', 'On');
 @ini_set('memory_limit', -1);
 @ini_set('pcre.backtrack_limit', 1000000);
 @ini_set('default_charset', 'UTF-8');
@@ -52,6 +54,9 @@ define('DIR_COMPILED', DIR_TEMPLATES . '/_compiled');
 define('FILE_ERROR_LOG', DIR_LOGS . '/error.log');
 
 
+@ini_set('error_log', FILE_ERROR_LOG);
+
+
 // Setup the include path
 set_include_path(join(PATH_SEPARATOR, array('.', DIR_LIB)));
 
@@ -85,9 +90,12 @@ function error_handler($errno, $errstr, $errfile, $errline)
     require_once 'utility.php';
     file_append(DIR_LOGS . '/error.log', "[" . date('r') . "] $errstr in $errfile on $errline\n");
 
+    // The control panel shows the message with the file relative to the
+    // TradeX folder, escaped; visitors get a generic message
     if( defined('IN_CONTROL_PANEL') )
     {
-        echo "A fatal error has occurred: $errstr in $errfile on $errline\n";
+        $file = strpos($errfile, DIR_BASE . '/') === 0 ? substr($errfile, strlen(DIR_BASE) + 1) : basename($errfile);
+        echo htmlspecialchars("A fatal error has occurred: $errstr in $file on line $errline", ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n";
     }
     else
     {
@@ -103,11 +111,9 @@ require_once 'config.php';
 if (defined('IN_CONTROL_PANEL') && IN_CONTROL_PANEL) {
     // Control panel needs unsafe-eval for tablesorter and dynamic features
     $csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://*.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com https://*.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self';";
-    error_log("TradeX: Setting CP CSP with unsafe-eval");
 } else {
     // Main site - more restrictive without unsafe-eval
     $csp = "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://*.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com https://*.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self';";
-    error_log("TradeX: Setting main CSP without unsafe-eval");
 }
 header("Content-Security-Policy: " . $csp);
 

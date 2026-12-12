@@ -39,12 +39,12 @@ These must never be served over HTTP.
 
 ## Tracking passphrase
 
-`in.php`, `out.php` and `image.php` sign the visitor cookie with the passphrase from **Global Settings**. The copies in git hold a public default, so:
+`in.php`, `out.php` and `image.php` sign the visitor cookie with the passphrase from **Global Settings**. The control panel writes their settings, the passphrase included, to `data/tracker-config.php`. That file is generated and is not in git; the scripts themselves are never modified, so `git pull` updates them cleanly.
 
 - On a new install, log in to the control panel and save **Global Settings** once.
-- After every `git pull` that changes `in.php`, `out.php` or `image.php`, save **Global Settings** again. Saving writes your passphrase back into the three scripts.
+- If `data/tracker-config.php` is missing or out of date, the control panel writes it again the next time a page is opened.
 
-Until then the scripts still count and redirect traffic, but they ignore visitor cookies, and the control panel shows a warning and opens Global Settings.
+Until the file exists, the scripts still count and redirect traffic with their built-in defaults, but they ignore visitor cookies, and the control panel shows a warning and opens Global Settings.
 
 ## Upgrading to the security fixes (Phase 1)
 
@@ -61,3 +61,11 @@ Until then the scripts still count and redirect traffic, but they ignore visitor
 - **Signed content links (optional):** Global Settings has a new option, *Only redirect to content URLs in links made by TradeX*. When it is on, `out.php?u=` follows only links made by the link generator or saved links, so others cannot use your domain to redirect visitors anywhere. Links made before this version have no signature: generate them again before turning the option on. Changing the passphrase also invalidates them.
 - **Settings checks:** Global Settings now refuses a Cookie Domain that is not a host name, a mogrify path that is not an absolute path to `mogrify` (or `magick mogrify`), and mogrify options with shell characters. Toplist output files must end in `.html`, `.htm`, `.shtml`, `.txt`, `.js`, `.xml` or `.inc`, and may not be inside `data`, `lib`, `logs`, `cp`, `utilities`, `templates` or `assets`.
 - **Trade sign-up works again.** `register.php` crashed on every sign-up in earlier versions of this port. It now only fetches public `http`/`https` addresses on the standard ports, and a sign-up can set only the fields on the form.
+
+## Upgrading to the security fixes (Phase 3)
+
+- **Tracker settings moved.** `in.php`, `out.php` and `image.php` no longer hold your settings; they read `data/tracker-config.php`, which the control panel writes (see *Tracking passphrase*). If `git pull` refuses to update those three scripts because of local changes, run `git checkout -- in.php out.php image.php`, pull again, and open the control panel once. The scripts no longer need to be writable: set them back to mode 644.
+- **Toplist rebuilds over HTTP need a token.** `cp/index.php?r=btl` without the token now returns 403. The control panel adds the token itself. If a cron job requests that URL, change it to `php /path/to/tradex/cp/cron.php --build-toplists`.
+- **Errors are logged, not shown.** PHP errors go to `logs/error.log`; visitors see a short generic message. `logs/debug.log` is no longer written and can be deleted.
+- **Resetting the admin password:** run `php utilities/reset-access.php --confirm` on the server. Copying the script into `cp/` and opening it in a browser still works once: it deletes itself afterwards (delete it by hand if it warns that it could not).
+- **Fixed:** trade export, the trade-stats login and forgotten-password pages, registration with a captcha, and click-quality stats. Settings missing from `lib/config.php` now fall back to their defaults instead of stopping the page.
