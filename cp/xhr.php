@@ -1558,9 +1558,7 @@ function _xGlobalSettingsSave()
 
     $v = Validator::Get();
 
-    $v->Register(FILE_IN_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_IN_PHP . ' script must have 666 permissions');
-    $v->Register(FILE_OUT_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_OUT_PHP . ' script must have 666 permissions');
-    $v->Register(FILE_IMAGE_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_IMAGE_PHP . ' script must have 666 permissions');
+    $v->Register(DIR_DATA, VT_FILE_IS_WRITEABLE, 'The ' . DIR_DATA . ' folder must be writable by the web server');
 
     foreach( $required as $field => $label )
     {
@@ -2349,8 +2347,7 @@ function _xSearchEnginesSave()
 
     $v =& Validator::Get();
     $v->Register(FILE_SEARCH_ENGINES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_SEARCH_ENGINES . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_IN_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_IN_PHP . ' script must have 666 permissions');
-    $v->Register(FILE_OUT_PHP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_OUT_PHP . ' script must have 666 permissions');
+    $v->Register(DIR_DATA, VT_FILE_IS_WRITEABLE, 'The ' . DIR_DATA . ' folder must be writable by the web server');
 
     if( !$v->Validate() )
     {
@@ -2358,35 +2355,11 @@ function _xSearchEnginesSave()
                                    JSON_KEY_WARNINGS => $v->GetErrors()));
     }
 
-    $domains = array();
-    $params = array();
-    $engines = string_remove_blank_lines(str_replace("'", '', $_REQUEST['engines']));
+    $engines = string_remove_blank_lines(str_replace("'", '', (string)($_REQUEST['engines'] ?? '')));
 
-    foreach( explode(STRING_LF_UNIX, $engines) as $line )
-    {
-        $parts = explode('|', $line, 2);
-        if( count($parts) < 2 )
-        {
-            continue;
-        }
-        list($domain, $param) = $parts;
-        $domains[] = $domain;
-        $params[] = $param;
-    }
-
-    // Update the in.php file
-    $in = file_get_contents(FILE_IN_PHP);
-    $in = preg_replace(array('~/\*#<ENGINES>\*/.*?/\*#</ENGINES>\*/~',
-                             '~/\*#<ENGINE_PARAMS>\*/.*?/\*#</ENGINE_PARAMS>\*/~'),
-                       array('/*#<ENGINES>*/' . (count($domains) ? "'" . join("','", $domains) . "'" : '') . '/*#</ENGINES>*/',
-                             '/*#<ENGINE_PARAMS>*/' . (count($params) ? "'" . join("','", $params) . "'" : '') . '/*#</ENGINE_PARAMS>*/'),
-                       $in);
-
-    file_write(FILE_IN_PHP, $in, null);
-
-
-    // Update the search_engines file
+    // Update the search_engines file, then the settings in.php reads
     file_write(FILE_SEARCH_ENGINES, $engines);
+    write_tracker_config();
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Search engines have been successfully updated',
                         JSON_KEY_DIALOG => _xIncludeCapture('search-engines.php')));

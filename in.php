@@ -24,10 +24,6 @@ require_once __DIR__ . '/lib/tracker.php';
 $include_path = get_include_path();
 set_include_path('.');
 
-// Store the original timezone, and set to server timezone (PHP 5.1+ only)
-//$timezone = date_default_timezone_get();
-//date_default_timezone_set('America/Chicago');
-
 // LinkX compatibility
 $g_saved_config = null;
 if( isset($GLOBALS['C']) && isset($GLOBALS['C']['page_new']) )
@@ -49,6 +45,15 @@ $C = array('cookie_domain' => 'soft.jmb-soft.com',
 'keyphrase' => 'd06c8abb142c4eda4d60df1aed2dde25',
 'flag_filter_no_image' => '1');
 /*#</CONFIG>*/
+$C = tdx_config('in', $C);
+
+// Use the control panel's timezone for stats, and restore it at the end
+$g_saved_timezone = null;
+if( !empty($C['timezone']) && is_string($C['timezone']) && in_array($C['timezone'], timezone_identifiers_list(), true) )
+{
+    $g_saved_timezone = date_default_timezone_get();
+    date_default_timezone_set($C['timezone']);
+}
 
 
 // Variables
@@ -142,13 +147,13 @@ if( isset($_SERVER['HTTP_REFERER']) && !empty($_SERVER['HTTP_REFERER']) )
         {
             //$session['d'] = null;
 
-            $engines = array(/*#<ENGINES>*/'7search.','adflasher.','aim.search.aol.','alicesuche.aol.','alltheinternet.','alltheweb.','altavista.','aolrecherche.aol.','aolsearch.aol.co.','aolsearcht1.search.aol.','aolsearcht10.search.aol.','aolsearcht2.search.aol.','aolsearcht3.search.aol.','aolsearcht4.search.aol.','aolsearcht5.search.aol.','aolsearcht6.search.aol.','aolsearcht7.search.aol.','aolsearcht8.search.aol.','aolsearcht9.search.aol.','arianna.libero.','armstrongmywire.','ask.','askmen.','askpeter.','atlanticbb.','att.','au.search.yahoo.','baidu.','bestlookit.','bing.','bollywoodsargam.','br.search.yahoo.','buscador.terra.com.','buscador.terra.es.','ca.search.yahoo.','centurylink.','charter.','clusty.','comcast.','crawler.','de.altavisa.','de.search.yahoo.','delicious.','devilfinder.','dogpile.','earthlink.','element.serachpluswin.','eniro.','es.altavista.','es.search.yahoo.','fastbrowsersearch.','fi.search.','fireball.','fr.search.yahoo.','google.co.in.','google.co.','google.','hk.search.yahoo.','home.myhughesnet.','home.speedbit.','home.suddenlink.','icq.','images.es.ask.','images.google.','images.search.yahoo.','images.uk.ask.','iminent.','impapp.aol.','incredimail.','info.','isearch.babylon.','japanesegarden.','jumpopen.','kvasir.','live.vodafone.','livefreesearch.','m.bing.','m.google.','m.yahoo.','mchsi.','mediacomtoday.','msxml.excite.','mx.search.yahoo.','my.att.','my.freeze.','mycricket.','mysearch.','mywebsearch.','nanotraff.','navigationshilfe.t-online.','net.','netscape.','news.eircom.','nigma.ru','nl.search.yahoo.','no.search.yahoo.','nova.rambler.','nwcable.','nz.search.yahoo.','portal.wowway.','qx.search.yahoo.','reallybigsearch.','ricerca.virgilio.','sanford.metrocast.','scroogle.','search.aol.','search.aol.','search.babylon.','search.bt.','search.comcast.','search.conduit.','search.earthlink.','search.icq.','search.incredimail.','search.lycos.','search.myway.','search.mywebsearch.','search.orange.co.','search.peoplepc.','search.rr.','search.sify.','search.sky.','search.sweetim.','search.virginmedia.','search.winamp.','search.windstream.','search.yahoo.','search.','search27.','search29.info.','searchalot.','searchatlas.centrum.','searchcanvas.','searchservice.myspace.','seoarea.','sg.search.yahoo.','sogou.','start.facemoods.','start.speedbit.','startgoogle.startpagina.','startlap.','suche.aol.','suche.gmx.','suche.t-online.','suche.web.','szukaj.onet.','talktalk.co.','talktalk.','tattoodle.','terra.com.','toolbar.inbox.','toolbarhome.','tw.search.yahoo.','twcsearch.fastsearch.','uk.m.yahoo.','uk.search.yahoo.','univision.','us.m.yahoo.','us.m2.yahoo.','us.yhs.search.yahoo.','verden.abcsok.','verizon.','wap.aol.','wap.google.','wap.vodaphone.','websearch.cs.','www5.google.','yandex.','yidong.google.','zuula.'/*#</ENGINES>*/);
+            $engines = isset($C['engines']) && is_array($C['engines']) ? $C['engines'] : array('7search.','adflasher.','aim.search.aol.','alicesuche.aol.','alltheinternet.','alltheweb.','altavista.','aolrecherche.aol.','aolsearch.aol.co.','aolsearcht1.search.aol.','aolsearcht10.search.aol.','aolsearcht2.search.aol.','aolsearcht3.search.aol.','aolsearcht4.search.aol.','aolsearcht5.search.aol.','aolsearcht6.search.aol.','aolsearcht7.search.aol.','aolsearcht8.search.aol.','aolsearcht9.search.aol.','arianna.libero.','armstrongmywire.','ask.','askmen.','askpeter.','atlanticbb.','att.','au.search.yahoo.','baidu.','bestlookit.','bing.','bollywoodsargam.','br.search.yahoo.','buscador.terra.com.','buscador.terra.es.','ca.search.yahoo.','centurylink.','charter.','clusty.','comcast.','crawler.','de.altavisa.','de.search.yahoo.','delicious.','devilfinder.','dogpile.','earthlink.','element.serachpluswin.','eniro.','es.altavista.','es.search.yahoo.','fastbrowsersearch.','fi.search.','fireball.','fr.search.yahoo.','google.co.in.','google.co.','google.','hk.search.yahoo.','home.myhughesnet.','home.speedbit.','home.suddenlink.','icq.','images.es.ask.','images.google.','images.search.yahoo.','images.uk.ask.','iminent.','impapp.aol.','incredimail.','info.','isearch.babylon.','japanesegarden.','jumpopen.','kvasir.','live.vodafone.','livefreesearch.','m.bing.','m.google.','m.yahoo.','mchsi.','mediacomtoday.','msxml.excite.','mx.search.yahoo.','my.att.','my.freeze.','mycricket.','mysearch.','mywebsearch.','nanotraff.','navigationshilfe.t-online.','net.','netscape.','news.eircom.','nigma.ru','nl.search.yahoo.','no.search.yahoo.','nova.rambler.','nwcable.','nz.search.yahoo.','portal.wowway.','qx.search.yahoo.','reallybigsearch.','ricerca.virgilio.','sanford.metrocast.','scroogle.','search.aol.','search.aol.','search.babylon.','search.bt.','search.comcast.','search.conduit.','search.earthlink.','search.icq.','search.incredimail.','search.lycos.','search.myway.','search.mywebsearch.','search.orange.co.','search.peoplepc.','search.rr.','search.sify.','search.sky.','search.sweetim.','search.virginmedia.','search.winamp.','search.windstream.','search.yahoo.','search.','search27.','search29.info.','searchalot.','searchatlas.centrum.','searchcanvas.','searchservice.myspace.','seoarea.','sg.search.yahoo.','sogou.','start.facemoods.','start.speedbit.','startgoogle.startpagina.','startlap.','suche.aol.','suche.gmx.','suche.t-online.','suche.web.','szukaj.onet.','talktalk.co.','talktalk.','tattoodle.','terra.com.','toolbar.inbox.','toolbarhome.','tw.search.yahoo.','twcsearch.fastsearch.','uk.m.yahoo.','uk.search.yahoo.','univision.','us.m.yahoo.','us.m2.yahoo.','us.yhs.search.yahoo.','verden.abcsok.','verizon.','wap.aol.','wap.google.','wap.vodaphone.','websearch.cs.','www5.google.','yandex.','yidong.google.','zuula.');
             foreach( $engines as $i => $session['se'] )
             {
                 if( strpos($session['d'], $session['se']) === 0 )
                 {
                     $is_engine = true;
-                    $engine_parameters = array(/*#<ENGINE_PARAMS>*/'qu','q','query','q','s','q','q','query','q','q','q','q','q','q','q','q','q','q','q','query','q','q','q','q','q','string','p','wd','key','q','search_term','p','query','query','p','q','q','query','q','q','q','p','p','q','@/dogpile/ws/results/Web/(.*?)/','q','q','search_word','q','p','q','p','q','p','q','q','q','p','q','q','q','q','q','q','p','q','@/iminent-es_mx/ws/results/Web/(.*?)/','txtSearch','q','qkw','q','term','q','q','searchText','q','q','q','p','q','q','q','p','string','keywords','q','searchfor','searchfor','q','q','q','q','q','s','p','p','query','q','p','q','p','keywords','qs','q','Gw','q','query','q','p','q','q','q','q','q','query','searchfor','searchfor','q','q','qs','q','term','q','q','query','@/windstream/ws/results/Web/(.*?)/','p','q','qkw','qkw','q','q','q','qry','q','p','query','w','q','q','q','query','su','q','su','qt','query','query','q','query','qkw','q','p','q','p','p','query','p','p','p','q','q','query','q','searchText','query','q','text','q','st'/*#</ENGINE_PARAMS>*/);
+                    $engine_parameters = isset($C['engine_params']) && is_array($C['engine_params']) ? $C['engine_params'] : array('qu','q','query','q','s','q','q','query','q','q','q','q','q','q','q','q','q','q','q','query','q','q','q','q','q','string','p','wd','key','q','search_term','p','query','query','p','q','q','query','q','q','q','p','p','q','@/dogpile/ws/results/Web/(.*?)/','q','q','search_word','q','p','q','p','q','p','q','q','q','p','q','q','q','q','q','q','p','q','@/iminent-es_mx/ws/results/Web/(.*?)/','txtSearch','q','qkw','q','term','q','q','searchText','q','q','q','p','q','q','q','p','string','keywords','q','searchfor','searchfor','q','q','q','q','q','s','p','p','query','q','p','q','p','keywords','qs','q','Gw','q','query','q','p','q','q','q','q','q','query','searchfor','searchfor','q','q','qs','q','term','q','q','query','@/windstream/ws/results/Web/(.*?)/','p','q','qkw','qkw','q','q','q','qry','q','p','query','w','q','q','q','query','su','q','su','qt','query','query','q','query','qkw','q','p','q','p','p','query','p','p','p','q','q','query','q','searchText','query','q','text','q','st');
 
                     if( $engine_parameters[$i][0] == '@' )
                     {
@@ -333,8 +338,11 @@ if( !empty($g_saved_config) )
 // Restore original include path
 set_include_path($include_path);
 
-// Restore original timezone (PHP 5.1+ only)
-//date_default_timezone_set($timezone);
+// Restore original timezone
+if( $g_saved_timezone !== null )
+{
+    date_default_timezone_set($g_saved_timezone);
+}
 
 // Restore original working directory
 chdir($cwd);

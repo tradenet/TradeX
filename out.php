@@ -37,6 +37,7 @@ $C = array('domain' => 'soft.jmb-soft.com',
 'trades_satisfied_url' => 'http://www.anandtech.com/',
 'flag_filter_no_image' => '1');
 /*#</CONFIG>*/
+$C = tdx_config('out', $C);
 
 
 // Globals

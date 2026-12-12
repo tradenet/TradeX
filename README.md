@@ -39,12 +39,12 @@ These must never be served over HTTP.
 
 ## Tracking passphrase
 
-`in.php`, `out.php` and `image.php` sign the visitor cookie with the passphrase from **Global Settings**. The copies in git hold a public default, so:
+`in.php`, `out.php` and `image.php` sign the visitor cookie with the passphrase from **Global Settings**. The control panel writes their settings, the passphrase included, to `data/tracker-config.php`. That file is generated and is not in git; the scripts themselves are never modified, so `git pull` updates them cleanly.
 
 - On a new install, log in to the control panel and save **Global Settings** once.
-- After every `git pull` that changes `in.php`, `out.php` or `image.php`, save **Global Settings** again. Saving writes your passphrase back into the three scripts.
+- If `data/tracker-config.php` is missing or out of date, the control panel writes it again the next time a page is opened.
 
-Until then the scripts still count and redirect traffic, but they ignore visitor cookies, and the control panel shows a warning and opens Global Settings.
+Until the file exists, the scripts still count and redirect traffic with their built-in defaults, but they ignore visitor cookies, and the control panel shows a warning and opens Global Settings.
 
 ## Upgrading to the security fixes (Phase 1)
 

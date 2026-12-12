@@ -25,6 +25,7 @@ $C = array('dir_base' => '/home/soft/html/tradex',
 
 // Visitor session helpers (signed JSON cookie)
 require_once __DIR__ . '/lib/tracker.php';
+$C = tdx_config('image', $C);
 
 // Session variables
 $now = time();
@@ -54,7 +55,7 @@ $images = array('actions-16x16.png',
                 'detailed-16x16.png');
 
 header('Content-type: image/png');
-readfile($C['dir_base'] . '/cp/images/' . $images[array_rand($images)]);
+readfile(__DIR__ . '/cp/images/' . $images[array_rand($images)]);
 
 
 
