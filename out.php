@@ -176,13 +176,13 @@ $trade['domain'] = $g_session['d'];
 
 
 // Skim percent set in URL (top priority)
-if( $_GET['s'] )
+if( !empty($_GET['s']) )
 {
     $skim = intval($_GET['s']);
 }
 
 // Skim scheme set in URL (second priority)
-else if( $_GET['ss'] )
+else if( !empty($_GET['ss']) && is_string($_GET['ss']) )
 {
     $skim = skim_from_scheme($_GET['ss'], $g_session['cl']);
 }
@@ -196,7 +196,7 @@ else
 
 // Flag to indicate if this click is going to a trade
 $to_trade = false;
-$is_first_click = $_GET['fc'] && $g_session['cl'] == 0;
+$is_first_click = !empty($_GET['fc']) && $g_session['cl'] == 0;
 if( !$is_first_click && $skim < 100 && mt_rand(1,100) >= $skim )
 {
     $to_trade = true;
@@ -338,8 +338,8 @@ if( $to_trade && file_exists("data/trade_stats/$send_to_trade") )
         if( $g_force_type == 'I' ) $r[7]++;
         if( $g_force_type == 'H' ) $r[8]++;
         fseek($fp, -$out_size, SEEK_CUR);
+        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $out_size);
     }
-    fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $out_size);
 
     flock($fp, LOCK_UN);
     fclose($fp);
@@ -358,8 +358,9 @@ $unique = $g_session['cl'] == 0;
 $g_session['cl']++;
 
 
-// Update click stats
-$click_items = 6;
+// Update click stats: raw, unique, proxy, to trades, click again (updated
+// below), then good/normal/bad country quality at 6 + cq
+$click_items = 8;
 $pack_arg = 'L' . $click_items;
 $click_size = $click_items * 4;
 $hour_offset = ($hour_now * $record_size) + (6 * 4);
@@ -382,7 +383,7 @@ if( file_exists($statsfile) )
         if( $to_trade ) $r[4]++;
         $r[6 + $g_session['cq']]++;
         fseek($fp, -$click_size, SEEK_CUR);
-        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6]), $click_size);
+        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $click_size);
     }
 
     // Seek to minute, read, update
@@ -396,7 +397,7 @@ if( file_exists($statsfile) )
         if( $to_trade ) $r[4]++;
         $r[6 + $g_session['cq']]++;
         fseek($fp, -$click_size, SEEK_CUR);
-        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6]), $click_size);
+        fwrite($fp, pack($pack_arg, $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8]), $click_size);
     }
 
     flock($fp, LOCK_UN);
