@@ -753,7 +753,12 @@ function _xNetworkSync()
         }
 
 
-        $settings = base64_encode(serialize($settings));
+        if( ($settings = json_encode($settings)) === false )
+        {
+            return JSON::Warning(array('response' => 'The data to sync could not be encoded; check that it is valid UTF-8'));
+        }
+
+        $settings = base64_encode($settings);
         file_write(FILE_NETWORK_SYNC_CACHE, $settings);
     }
     else
@@ -788,7 +793,7 @@ function _xNetworkStatsTotalGet()
     require_once 'stats.php';
 
     $so_total = new StatsOverall(array('domain' => 'Network Totals'));
-    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
 
     if( is_array($cache) )
     {
@@ -823,9 +828,13 @@ function _xNetworkStatsGet()
         return JSON::Warning(array('response' => $nr->error));
     }
 
-    network_stats_cache_update($site, $response);
+    if( ($so = network_stats_cache_update($site, $response)) === null )
+    {
+        network_stats_cache_remove($_REQUEST['domain']);
+        return JSON::Warning(array('response' => 'The site sent stats in an unknown format; it may need updating'));
+    }
 
-    JSON::Success(array('response' => unserialize($response)));
+    JSON::Success(array('response' => $so));
 }
 
 function _xNetworkSitesAddShow()
@@ -840,6 +849,7 @@ function _xNetworkSitesAdd()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['url'], VT_VALID_HTTP_URL, 'The Control Panel URL field must be a valid HTTP URL');
+    $v->Register(preg_match('~^https://~i', (string)($_REQUEST['url'] ?? '')) === 1, VT_IS_TRUE, 'The Control Panel URL must start with https://');
     $v->Register($_REQUEST['username'], VT_NOT_EMPTY, 'The Username field is required');
     $v->Register($_REQUEST['password'], VT_NOT_EMPTY, 'The Password field is required');
 
@@ -892,6 +902,7 @@ function _xNetworkSitesEdit()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['url'], VT_VALID_HTTP_URL, 'The Control Panel URL field must be a valid HTTP URL');
+    $v->Register(preg_match('~^https://~i', (string)($_REQUEST['url'] ?? '')) === 1, VT_IS_TRUE, 'The Control Panel URL must start with https://');
     $v->Register($_REQUEST['username'], VT_NOT_EMPTY, 'The Username field is required');
     $v->Register($_REQUEST['password'], VT_NOT_EMPTY, 'The Password field is required');
 

@@ -1390,16 +1390,23 @@ function network_stats_cache_update($site, $response)
 {
     require_once 'stats.php';
 
-    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+    require_once 'network-util.php';
+
+    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
     if( !is_array($cache) ) $cache = array();
 
-    $so = unserialize($response);
-    $so->trade = array('domain' => $site['domain']);
+    $so = network_stats_from_response($response, $site['domain']);
+    if( $so === null )
+    {
+        return null;
+    }
 
     $cache[$site['domain']] = array('timestamp' => time(),
                                     'so' => $so);
 
     file_write(FILE_NETWORK_SITES_CACHE, serialize($cache));
+
+    return $so;
 }
 
 function network_site_update_stored_values()
