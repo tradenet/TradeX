@@ -959,7 +959,9 @@ function _xTradesExport()
     $lines = array();
     foreach( $db->RetrieveAll() as $trade )
     {
-        $lines[] = preg_replace('~\{\$([a-z_]+)\}~e', '$trade[\'$1\']', $_REQUEST['format']);
+        // {$field} is replaced with the trade's value (the /e modifier this
+        // used was removed in PHP 7)
+        $lines[] = preg_replace_callback('~\{\$([a-z_]+)\}~', function($m) use ($trade) { return (string)($trade[$m[1]] ?? ''); }, (string)($_REQUEST['format'] ?? ''));
     }
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Export data has been generated',
