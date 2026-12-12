@@ -1918,20 +1918,23 @@ function get_config_defaults()
 
     require_once 'mailer.php';
 
-    $domain = domain_from_url('http://' . $_SERVER['HTTP_HOST']);
+    $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $path = preg_replace('~/(cp/.*|[^/]*\.php.*)$~', '', (string)($_SERVER['REQUEST_URI'] ?? ''));
+    $domain = domain_from_url('http://' . $host);
 
     $defaults = array();
     $defaults['site_name'] = $domain;
-    $defaults['traffic_url'] = 'http://' . $_SERVER['HTTP_HOST'] . '/index.shtml';
-    $defaults['base_url'] = 'http://' . $_SERVER['HTTP_HOST'] . preg_replace('~/cp/.*~', '', $_SERVER['REQUEST_URI']);
+    $defaults['traffic_url'] = 'http://' . $host . '/index.shtml';
+    $defaults['base_url'] = 'http://' . $host . $path;
     $defaults['cookie_domain'] = $domain;
-    $defaults['cookie_path'] = preg_replace('~/cp/.*~', '', $_SERVER['REQUEST_URI']);
+    // An install at the web root has an empty path; the cookie path is then /
+    $defaults['cookie_path'] = $path === '' ? '/' : $path;
     $defaults['keyphrase'] = bin2hex(random_bytes(16));
     $defaults['email_address'] = 'webmaster@' . $domain;
     $defaults['email_name'] = $domain;
     $defaults['date_format'] = 'm-d-Y';
     $defaults['time_format'] = 'h:i:s';
-    $defaults['email_method'] = MAILER_METHOD_PHP;
+    $defaults['email_method'] = defined('MAILER_METHOD_PHP') ? MAILER_METHOD_PHP : 'PHP mail() function';
     $defaults['captcha_min'] = '4';
     $defaults['captcha_max'] = '6';
     $defaults['flag_captcha_words'] = '1';
@@ -3270,4 +3273,31 @@ function trade_defaults_load()
     return is_array($data) ? $data : array();
 }
 
+// Fill settings missing from lib/config.php (an install whose Global Settings
+// were never saved, or a setting added by an update) with their defaults, so
+// a missing key cannot stop a request. base_url stays unset until the first
+// save, since the control panel uses that to spot a new install, and so does
+// keyphrase, whose default is random.
+function config_fill_defaults()
+{
+    global $C;
+
+    if( !isset($C) || !is_array($C) )
+    {
+        return;
+    }
+
+    $saved = $C;
+    get_config_defaults();
+
+    foreach( array('base_url', 'keyphrase') as $key )
+    {
+        if( !array_key_exists($key, $saved) )
+        {
+            unset($C[$key]);
+        }
+    }
+}
+
+config_fill_defaults();
 ?>

@@ -373,6 +373,12 @@ function write_config($settings)
     flock($fp, LOCK_UN);
     fclose($fp);
 
+    // Apply the saved settings now rather than after OPcache revalidates
+    if( function_exists('opcache_invalidate') )
+    {
+        @opcache_invalidate(DIR_LIB . '/config.php', true);
+    }
+
     // Settings used by in.php, out.php and image.php
     write_tracker_config();
 }
