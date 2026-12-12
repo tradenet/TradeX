@@ -437,7 +437,7 @@ function _xSavedLinkToplistsEditShow()
     // Unserialize link_ids so the dialog multi-select pre-selects correctly
     if( !empty($item['link_ids']) && is_string($item['link_ids']) )
     {
-        $item['link_ids'] = unserialize($item['link_ids']) ?: array();
+        $item['link_ids'] = unserialize($item['link_ids'], array('allowed_classes' => false)) ?: array();
     }
 
     JSON::Success(array(JSON_KEY_DIALOG => _xIncludeCapture('saved-links-toplist-add.php', $item)));
@@ -476,7 +476,7 @@ function _xSavedLinkToplistsEdit()
     // and causing unserialize() to fail when the dialog template tries to read them.
     if( !empty($_REQUEST['link_ids']) && is_string($_REQUEST['link_ids']) )
     {
-        $_REQUEST['link_ids'] = unserialize($_REQUEST['link_ids']) ?: array();
+        $_REQUEST['link_ids'] = unserialize($_REQUEST['link_ids'], array('allowed_classes' => false)) ?: array();
     }
 
     JSON::Success(array(JSON_KEY_MESSAGE    => 'Saved link toplist has been updated',
@@ -977,7 +977,7 @@ function _xTradesDefaultsShow($message = null)
                   'default' => true,
                   'bulk' => false);
 
-    $data = unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS));
+    $data = trade_defaults_load();
 
     JSON::Success(array(JSON_KEY_MESSAGE => $message,
                         JSON_KEY_DIALOG => _xIncludeCapture('trades-add.php', $data, $vars)));
@@ -1001,7 +1001,7 @@ function _xTradesBulkAddShow($message = null)
                   'default' => false,
                   'bulk' => true);
 
-    $data = unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS));
+    $data = trade_defaults_load();
 
     JSON::Success(array(JSON_KEY_MESSAGE => $message,
                         JSON_KEY_DIALOG => _xIncludeCapture('trades-add.php', $data, $vars)));
@@ -1100,7 +1100,7 @@ function _xTradesAddShow($message = null)
                   'default' => false,
                   'bulk' => false);
 
-    $data = unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS));
+    $data = trade_defaults_load();
 
     JSON::Success(array(JSON_KEY_MESSAGE => $message,
                         JSON_KEY_DIALOG => _xIncludeCapture('trades-add.php', $data, $vars)));
@@ -1819,10 +1819,10 @@ function _xToplistsEditShow()
     $db = new ToplistsDB();
     $data = $db->Retrieve($_REQUEST['toplist_id']);
 
-    $data['req_field'] = unserialize($data['req_field']);
-    $data['req_operator'] = unserialize($data['req_operator']);
-    $data['req_value'] = unserialize($data['req_value']);
-    $data['trade_sources'] = unserialize($data['trade_sources']);
+    $data['req_field'] = unserialize($data['req_field'], array('allowed_classes' => false));
+    $data['req_operator'] = unserialize($data['req_operator'], array('allowed_classes' => false));
+    $data['req_value'] = unserialize($data['req_value'], array('allowed_classes' => false));
+    $data['trade_sources'] = unserialize($data['trade_sources'], array('allowed_classes' => false));
 
     JSON::Success(array(JSON_KEY_DIALOG => _xIncludeCapture('toplists-add.php', $data)));
 }
@@ -1866,10 +1866,10 @@ function _xToplistsEdit()
     $db = new ToplistsDB();
     $db->Update($_REQUEST['toplist_id'], $_REQUEST);
 
-    $_REQUEST['trade_sources'] = unserialize($_REQUEST['trade_sources']);
-    $_REQUEST['req_field'] = unserialize($_REQUEST['req_field']);
-    $_REQUEST['req_operator'] = unserialize($_REQUEST['req_operator']);
-    $_REQUEST['req_value'] = unserialize($_REQUEST['req_value']);
+    $_REQUEST['trade_sources'] = unserialize($_REQUEST['trade_sources'], array('allowed_classes' => false));
+    $_REQUEST['req_field'] = unserialize($_REQUEST['req_field'], array('allowed_classes' => false));
+    $_REQUEST['req_operator'] = unserialize($_REQUEST['req_operator'], array('allowed_classes' => false));
+    $_REQUEST['req_value'] = unserialize($_REQUEST['req_value'], array('allowed_classes' => false));
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Toplist has been successfully updated',
                         JSON_KEY_ROW => _xIncludeCapture('toplists-tr.php', $_REQUEST),

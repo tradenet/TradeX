@@ -1376,7 +1376,7 @@ function network_stats_cache_remove($domain)
 {
     require_once 'stats.php';
 
-    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+    $cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
     if( !is_array($cache) ) $cache = array();
 
     unset($cache[$domain]);
@@ -1550,10 +1550,10 @@ function build_toplist($toplist)
     $toplist['groups'] = empty($toplist['groups']) ? null : explode(',', $toplist['groups']);
 
     // Prepare requirements & sources
-    $toplist['trade_sources'] = unserialize($toplist['trade_sources']);
-    $toplist['req_field'] = unserialize($toplist['req_field']);
-    $toplist['req_operator'] = unserialize($toplist['req_operator']);
-    $toplist['req_value'] = unserialize($toplist['req_value']);
+    $toplist['trade_sources'] = unserialize($toplist['trade_sources'], array('allowed_classes' => false));
+    $toplist['req_field'] = unserialize($toplist['req_field'], array('allowed_classes' => false));
+    $toplist['req_operator'] = unserialize($toplist['req_operator'], array('allowed_classes' => false));
+    $toplist['req_value'] = unserialize($toplist['req_value'], array('allowed_classes' => false));
 
 
     // Sort
@@ -1700,7 +1700,7 @@ function build_saved_links_toplist($config)
     if( $config['source_type'] == 'specific_links' && !empty($config['link_ids']) )
     {
         $ids_raw = $config['link_ids'];
-        $link_ids = is_array($ids_raw) ? $ids_raw : (unserialize($ids_raw) ?: array());
+        $link_ids = is_array($ids_raw) ? $ids_raw : (unserialize($ids_raw, array('allowed_classes' => false)) ?: array());
         $raw_links = array();
         foreach( $link_ids as $lid )
         {
@@ -3261,4 +3261,13 @@ if( !function_exists('array_combine') )
         return $out;
     }
 }
+
+// New trade defaults saved from the control panel (always an array)
+function trade_defaults_load()
+{
+    $data = @unserialize((string)@file_get_contents(FILE_NEW_TRADE_DEFAULTS), array('allowed_classes' => false));
+
+    return is_array($data) ? $data : array();
+}
+
 ?>

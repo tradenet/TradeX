@@ -2,8 +2,8 @@
 include 'global-header.php';
 include 'global-menu.php';
 
-$values = unserialize(file_get_contents(FILE_NETWORK_SITES_VALUES));
-$cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE));
+$values = unserialize(file_get_contents(FILE_NETWORK_SITES_VALUES), array('allowed_classes' => false));
+$cache = unserialize(file_get_contents(FILE_NETWORK_SITES_CACHE), array('allowed_classes' => array('StatsOverall')));
 
 require_once 'network-util.php';
 require_once 'textdb.php';
