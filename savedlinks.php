@@ -21,6 +21,7 @@ require_once 'lib/compiler.php';
 require_once 'lib/template.php';
 require_once 'lib/utility.php';
 require_once 'lib/dirdb.php';
+require_once 'lib/tracker.php';
 
 // Get link IDs from URL parameter (comma-separated)
 $link_ids = array();
@@ -62,7 +63,7 @@ if (!empty($link_ids) && $error_message === null) {
                         $params[] = 'ss=' . urlencode($link_data['skim_scheme']);
                     }
                     if (!empty($link_data['content_url'])) {
-                        $params[] = 'u=' . ($link_data['encoding'] == 'urlencode' ? urlencode($link_data['content_url']) : base64_encode($link_data['content_url']));
+                        $params[] = tdx_url_param($link_data['content_url'], $link_data['encoding'], $C['keyphrase'] ?? null);
                     }
                     if (!empty($link_data['category'])) {
                         $params[] = 'c=' . urlencode($link_data['category']);
@@ -80,7 +81,7 @@ if (!empty($link_ids) && $error_message === null) {
                         $params[] = 'fc=1';
                     }
                     if (!empty($link_data['content_url'])) {
-                        $params[] = 'u=' . ($link_data['encoding'] == 'urlencode' ? urlencode($link_data['content_url']) : base64_encode($link_data['content_url']));
+                        $params[] = tdx_url_param($link_data['content_url'], $link_data['encoding'], $C['keyphrase'] ?? null);
                     }
                     if (!empty($link_data['category'])) {
                         $params[] = 'c=' . urlencode($link_data['category']);

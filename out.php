@@ -85,6 +85,19 @@ if( isset($_GET['u']) && !is_string($_GET['u']) )
 {
     unset($_GET['u']);
 }
+
+// When enabled, only content URLs from links TradeX made (signed with the
+// passphrase in us=) are followed; others fall back to the normal
+// destination, so out.php cannot be used to redirect to any site
+if( isset($_GET['u']) && !empty($C['flag_signed_urls']) )
+{
+    $expected = tdx_url_signature($_GET['u'], $C['keyphrase'] ?? null);
+
+    if( $expected === '' || !is_string($_GET['us'] ?? null) || !hash_equals($expected, $_GET['us']) )
+    {
+        unset($_GET['u']);
+    }
+}
 if( isset($_GET['t']) )
 {
     // Remove any non-printable or dangerous characters from trade parameter
@@ -482,8 +495,8 @@ if( !isset($_GET['u']) || empty($_GET['u']) || !is_string($_GET['u']) )
 $_GET['u'] = (string)$_GET['u'];
 $_GET['u'] = trim($_GET['u']);
 
-// Convert http to https
-$_GET['u'] = str_replace('http://', 'https://', $_GET['u']);
+// Upgrade the scheme to https (only the scheme: query strings are left alone)
+$_GET['u'] = preg_replace('~^http://~i', 'https://', $_GET['u']);
 
 // Only decode if it doesn't look like a URL
 if( !preg_match('~^https?://~i', $_GET['u']) )
@@ -496,14 +509,14 @@ if( !preg_match('~^https?://~i', $_GET['u']) )
     else
     {
         // Invalid URL data, use default
-        $_GET['u'] = str_replace('http://', 'https://', $C['trades_satisfied_url']);
+        $_GET['u'] = preg_replace('~^http://~i', 'https://', (string)$C['trades_satisfied_url']);
     }
 }
 
 // Final validation - ensure we have a valid URL (simplified regex)
 if( !is_string($_GET['u']) || !preg_match('~^https?://~i', $_GET['u']) )
 {
-    $_GET['u'] = str_replace('http://', 'https://', $C['trades_satisfied_url']);
+    $_GET['u'] = preg_replace('~^http://~i', 'https://', (string)$C['trades_satisfied_url']);
 }
 
 if( $g_external_info )
@@ -526,7 +539,7 @@ $redirect_url = $_GET['u'];
 // Validate final URL one more time
 if( !preg_match('~^https?://~i', $redirect_url) )
 {
-    $redirect_url = str_replace('http://', 'https://', $C['trades_satisfied_url']);
+    $redirect_url = preg_replace('~^http://~i', 'https://', (string)$C['trades_satisfied_url']);
 }
 
 // Clear any output buffer and send clean redirect

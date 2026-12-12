@@ -158,6 +158,23 @@ function tdx_session_clean($s)
 }
 
 // Make a value safe for the pipe-separated log files
+// Signature of an out.php content URL: the value of u exactly as PHP decodes
+// it from the query string. Empty when the passphrase is not usable.
+function tdx_url_signature($u, $key)
+{
+    return (is_string($u) && tdx_key_ok($key)) ? substr(hash_hmac('sha256', 'out-u|' . $u, $key), 0, 32) : '';
+}
+
+// The u= parameter for an out.php link, followed by its us= signature
+function tdx_url_param($url, $encoding, $key)
+{
+    // base64 is URL-encoded too: a bare + would arrive as a space
+    $raw = urlencode($encoding == 'urlencode' ? $url : base64_encode($url));
+    $sig = tdx_url_signature(urldecode($raw), $key);
+
+    return 'u=' . $raw . ($sig !== '' ? '&us=' . $sig : '');
+}
+
 function tdx_log_field($value)
 {
     return is_scalar($value) ? str_replace(array('|', "\r", "\n"), '', (string)$value) : '';

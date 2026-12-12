@@ -384,7 +384,8 @@ function write_config($settings)
                                        'count_clicks' => $C['count_clicks'] ?? '',
                                        'fast_click' => $C['fast_click'] ?? '',
                                        'trades_satisfied_url' => $C['trades_satisfied_url'] ?? '',
-                                       'flag_filter_no_image' => $C['flag_filter_no_image'] ?? ''));
+                                       'flag_filter_no_image' => $C['flag_filter_no_image'] ?? '',
+                                       'flag_signed_urls' => $C['flag_signed_urls'] ?? 0));
 
     $img_settings = config_block(array('dir_base' => DIR_BASE,
                                        'domain' => $C['cookie_domain'] ?? '',

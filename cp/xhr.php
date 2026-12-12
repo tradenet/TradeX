@@ -194,7 +194,8 @@ function _xLinkGenerate()
 
             if( !string_is_empty($_REQUEST['content_url']) )
             {
-                $params[] = 'u=' . ($_REQUEST['encoding'] == 'urlencode' ? urlencode($_REQUEST['content_url']) : base64_encode($_REQUEST['content_url']));
+                require_once 'tracker.php';
+                $params[] = tdx_url_param($_REQUEST['content_url'], $_REQUEST['encoding'] ?? '', $C['keyphrase'] ?? null);
             }
             
             $link_url = $C['base_url'] . '/out.php?' . join('&', $params);

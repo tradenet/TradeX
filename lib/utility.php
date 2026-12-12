@@ -1656,6 +1656,7 @@ function build_saved_links_toplist($config)
     require_once 'compiler.php';
     require_once 'template.php';
     require_once 'textdb.php';
+    require_once 'tracker.php';
 
     if( empty($config) )
     {
@@ -1739,7 +1740,7 @@ function build_saved_links_toplist($config)
 
             case 'scheme':
                 if( !empty($link_data['skim_scheme']) )  $params[] = 'ss=' . urlencode($link_data['skim_scheme']);
-                if( !empty($link_data['content_url']) )  $params[] = 'u=' . ($link_data['encoding'] == 'urlencode' ? urlencode($link_data['content_url']) : base64_encode($link_data['content_url']));
+                if( !empty($link_data['content_url']) )  $params[] = tdx_url_param($link_data['content_url'], $link_data['encoding'], $C['keyphrase'] ?? null);
                 if( !empty($link_data['category']) )     $params[] = 'c=' . urlencode($link_data['category']);
                 if( !empty($link_data['group']) )        $params[] = 'g=' . urlencode($link_data['group']);
                 break;
@@ -1747,7 +1748,7 @@ function build_saved_links_toplist($config)
             case 'percent':
                 if( !empty($link_data['percent']) )      $params[] = 's=' . $link_data['percent'];
                 if( $link_data['flag_fc'] == '1' )       $params[] = 'fc=1';
-                if( !empty($link_data['content_url']) )  $params[] = 'u=' . ($link_data['encoding'] == 'urlencode' ? urlencode($link_data['content_url']) : base64_encode($link_data['content_url']));
+                if( !empty($link_data['content_url']) )  $params[] = tdx_url_param($link_data['content_url'], $link_data['encoding'], $C['keyphrase'] ?? null);
                 if( !empty($link_data['category']) )     $params[] = 'c=' . urlencode($link_data['category']);
                 if( !empty($link_data['group']) )        $params[] = 'g=' . urlencode($link_data['group']);
                 break;
@@ -1988,6 +1989,7 @@ function get_config_defaults()
     $defaults['flag_filter_no_image'] = 0;
     $defaults['flag_reactivate_autostopped'] = 0;
     $defaults['trades_satisfied_url'] = '';
+    $defaults['flag_signed_urls'] = 0;
 
     $C = array_merge($defaults, $C);
 }

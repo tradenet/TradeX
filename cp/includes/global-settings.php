@@ -449,6 +449,11 @@
                 </div>
 
                 <div class="field">
+                  <label></label>
+                  <span><?php echo form_checkbox('flag_signed_urls', 'Only redirect to content URLs (out.php?u=) in links made by TradeX (signed with the passphrase)', isset($C['flag_signed_urls']) ? $C['flag_signed_urls'] : false); ?></span>
+                </div>
+
+                <div class="field">
                   <label>Autostop Interval:</label>
                   <span><input type="text" size="5" value="<?php echo h(isset($C['autostop_interval']) ? $C['autostop_interval'] : ''); ?>" name="autostop_interval"/> hours</span>
                 </div>
