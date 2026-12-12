@@ -1,8 +1,6 @@
       <?php
       global $C;
 
-      $C = string_htmlspecialchars($C);
-
       check_image_resizer();
       ?>
       <div id="dialog-content">
