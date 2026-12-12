@@ -26,8 +26,9 @@ require_once 'lib/dirdb.php';
 $link_ids = array();
 $error_message = null;
 
-if (isset($_GET['links']) && !empty($_GET['links'])) {
-    $link_ids = explode(',', $_GET['links']);
+if (isset($_GET['links']) && is_string($_GET['links']) && $_GET['links'] !== '') {
+    // At most 100 distinct IDs; DirDB ignores anything that is not a valid ID
+    $link_ids = array_slice(array_unique(explode(',', $_GET['links'])), 0, 100);
 } else {
     $error_message = 'No saved links specified';
 }

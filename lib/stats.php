@@ -1175,7 +1175,17 @@ class StatsHistory
 
     function __construct($trade, $start, $end, $regex_replace)
     {
+        require_once 'dirdb.php';
+
         $this->trade = $trade;
+
+        // An invalid trade name gets empty stats instead of a file path
+        if( !empty($trade) && !DirDB::ValidId($trade) )
+        {
+            $this->stats = $this->_create_zeroed_stats($start, $end, $regex_replace);
+            return;
+        }
+
         $this->history_file = empty($trade) ? DIR_DATA . '/history' : (is_system_trade($trade) ? DIR_SYSTEM_STATS : DIR_TRADE_STATS) . "/$trade-history";
         $this->_read_stats($start, $end, $regex_replace);
     }

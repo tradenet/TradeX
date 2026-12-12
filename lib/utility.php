@@ -2420,6 +2420,11 @@ function trade_add(&$data, $registered = false)
     require_once 'mailer.php';
     require_once 'template.php';
 
+    if( !DirDB::ValidId($data['domain'] ?? null) )
+    {
+        return false;
+    }
+
     $t = new Template();
     $t->AssignByRef('g_config', $C);
     $t->AssignByRef('g_trade', $data);
@@ -2486,6 +2491,11 @@ function trade_delete($domains)
 
     foreach( $domains as $domain )
     {
+        if( !DirDB::ValidId($domain) )
+        {
+            continue;
+        }
+
         $trade = $db->Retrieve($domain);
 
         if( $_REQUEST['flag_blacklist_domain'] )

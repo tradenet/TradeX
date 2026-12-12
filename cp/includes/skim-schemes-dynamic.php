@@ -12,8 +12,9 @@
 
               <?php
               require_once 'textdb.php';
+              require_once 'dirdb.php';
               $db = new SkimSchemesDynamicDB();
-              $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . (isset($item['scheme']) ? $item['scheme'] : 'default');
+              $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . (isset($item['scheme']) && DirDB::ValidId($item['scheme']) ? $item['scheme'] : 'default');
 
               foreach( $db->RetrieveAll() as $index => $scheme ):
               ?>

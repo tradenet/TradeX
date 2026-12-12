@@ -1223,6 +1223,7 @@ function _xTradesAdd()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['return_url'], VT_VALID_HTTP_URL, 'The Return URL must be a valid HTTP URL');
+    $v->Register(DirDB::ValidId($domain), VT_IS_TRUE, 'The Return URL must use a plain host name');
 
     if( !empty($domain) )
     {
@@ -1271,6 +1272,7 @@ function _xTradesEdit()
     $v = Validator::Get();
 
     $v->Register($_REQUEST['return_url'], VT_VALID_HTTP_URL, 'The Return URL must be a valid HTTP URL');
+    $v->Register(DirDB::ValidId($domain), VT_IS_TRUE, 'The Return URL must use a plain host name');
 
     if( $domain != $_REQUEST['domain'] )
     {
@@ -1757,9 +1759,9 @@ function _xSkimSchemesSave()
     require_once 'dirdb.php';
 
     $db = new SkimSchemeBaseDB();
-    foreach( $_REQUEST['scheme'] as $scheme => $settings)
+    foreach( (array)($_REQUEST['scheme'] ?? array()) as $scheme => $settings)
     {
-        if( !string_is_empty($settings['cycle_1']) )
+        if( DirDB::ValidId($scheme) && is_array($settings) && !string_is_empty($settings['cycle_1'] ?? '') )
         {
             $db->Update($scheme, $settings);
         }
@@ -1773,6 +1775,11 @@ function _xSkimSchemesDelete()
     
 
     require_once 'dirdb.php';
+
+    if( !DirDB::ValidId($_REQUEST['scheme'] ?? null) )
+    {
+        return JSON::Error('Invalid skim scheme name');
+    }
 
     $db = new SkimSchemeBaseDB();
     $db->Delete($_REQUEST['scheme']);
@@ -1793,8 +1800,13 @@ function _xSkimSchemesDeleteBulk()
 
     $db = new SkimSchemeBaseDB();
 
-    foreach( explode(',', $_REQUEST['scheme']) as $scheme )
+    foreach( explode(',', (string)($_REQUEST['scheme'] ?? '')) as $scheme )
     {
+        if( !DirDB::ValidId($scheme) )
+        {
+            continue;
+        }
+
         $db->Delete($scheme);
         @unlink(DIR_SKIM_SCHEMES . '/' . $scheme);
         @unlink(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $scheme);
@@ -1815,6 +1827,15 @@ function _xSkimSchemesDynamicEdit()
     
 
     require_once 'textdb.php';
+
+    require_once 'dirdb.php';
+
+    // Only existing schemes have rules
+    $base = new SkimSchemeBaseDB();
+    if( !$base->Exists($_REQUEST['scheme'] ?? null) )
+    {
+        return JSON::Error('Invalid skim scheme name');
+    }
 
     $db = new SkimSchemesDynamicDB();
     $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . $_REQUEST['scheme'];
