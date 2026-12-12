@@ -71,7 +71,7 @@ class Captcha
 
 
         // Set CAPTCHA cookie
-        $session = sha1(uniqid(rand(), true));
+        $session = bin2hex(random_bytes(20));
         setcookie(CAPTCHA_COOKIE, $session, time() + CAPTCHA_EXPIRES, $C['cookie_path'], $C['cookie_domain']);
 
         require_once 'textdb.php';
@@ -103,16 +103,18 @@ class Captcha
         require_once 'textdb.php';
         $db = new CaptchasDB();
         $db->DeleteExpired();
-        $captcha = $db->Retrieve($_COOKIE[CAPTCHA_COOKIE]);
+        $session = $_COOKIE[CAPTCHA_COOKIE] ?? '';
+        $entered = $_REQUEST['captcha'] ?? '';
+        $captcha = is_string($session) && $session !== '' ? $db->Retrieve($session) : null;
 
         require_once 'validator.php';
         $v =& Validator::Get();
-        $v->Register(!empty($captcha) && strtoupper($captcha['code']) == strtoupper($_REQUEST['captcha']), VT_IS_TRUE, 'The verification code you entered did not match the characters in the image');
+        $v->Register(!empty($captcha) && is_string($entered) && strtoupper((string)$captcha['code']) === strtoupper($entered), VT_IS_TRUE, 'The verification code you entered did not match the characters in the image');
 
         if( !empty($captcha) )
         {
             $db->Delete($captcha['session']);
-            setcookie(CAPTCHA_COOKIE, null, time() - CAPTCHA_EXPIRES, $C['cookie_path'], $C['cookie_domain']);
+            setcookie(CAPTCHA_COOKIE, '', time() - CAPTCHA_EXPIRES, $C['cookie_path'], $C['cookie_domain']);
         }
     }
 
@@ -123,16 +125,16 @@ class Captcha
         if( $C['flag_captcha_words'] )
         {
             $words = file(DIR_ASSETS . '/captcha-words.txt');
-            return strtolower(trim($words[array_rand($words)]));
+            return strtolower(trim($words[array_keys($words)[random_int(0, count($words) - 1)]]));
         }
         else
         {
             $string = '';
-            $length = rand($C['captcha_min'], $C['captcha_max']);
+            $length = random_int((int)$C['captcha_min'], max((int)$C['captcha_min'], (int)$C['captcha_max']));
 
             for($i = 1; $i <= $length; $i++ )
             {
-                $string .= $this->allowed_chars[array_rand($this->allowed_chars)];
+                $string .= $this->allowed_chars[array_keys($this->allowed_chars)[random_int(0, count($this->allowed_chars) - 1)]];
             }
 
             return strtolower($string);

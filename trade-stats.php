@@ -25,6 +25,16 @@ $functions = array('stats' => '_xStatsShow',
 
 prepare_request();
 
+// Form fields are plain strings, and always set: the templates print them
+// (an array would reach htmlspecialchars(), a missing one stops the page)
+foreach( array('r', 'domain', 'password', 'email', 'id') as $field )
+{
+    if( !isset($_REQUEST[$field]) || !is_string($_REQUEST[$field]) )
+    {
+        $_REQUEST[$field] = '';
+    }
+}
+
 $t = new Template();
 $t->AssignByRef('g_config', $C);
 $t->AssignByRef('g_request', $_REQUEST);
@@ -156,7 +166,7 @@ function _xForgotPasswordConfirm()
 
         if( !empty($trade) )
         {
-            $v->Register(isset($_REQUEST['email']) ? $_REQUEST['email'] : '', VT_EQUALS, "The E-mail entered does not match the e-mail address for this domain", $trade['email']);
+            $v->Register(($_REQUEST['email'] ?? '') === (string)$trade['email'], VT_IS_TRUE, "The E-mail entered does not match the e-mail address for this domain");
         }
     }
 
@@ -167,7 +177,7 @@ function _xForgotPasswordConfirm()
     }
 
     require_once 'textdb.php';
-    $trade['confirm_id'] = md5(uniqid(rand(), true));
+    $trade['confirm_id'] = bin2hex(random_bytes(16));
 
     $db = new PasswordConfirmsDB();
     $db->Add(array('confirm_id' => $trade['confirm_id'],
