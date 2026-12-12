@@ -3,11 +3,11 @@ require_once 'geoip-utility.php';
 include 'global-header.php';
 include 'global-menu.php';
 
-$_REQUEST['log'] = isset($_REQUEST['log']) ? $_REQUEST['log'] : 'Out';
+$_REQUEST['log'] = isset($_REQUEST['log']) && in_array($_REQUEST['log'], array('Out', 'Clicks'), true) ? $_REQUEST['log'] : 'Out';
 ?>
 
     <div class="centered-header">
-      Page Stats: <?php echo $_REQUEST['log']; ?> Last 24 Hours
+      Page Stats: <?php echo h($_REQUEST['log']); ?> Last 24 Hours
     </div>
 
     <div class="block-center fw-bold ta-center" style="width: 800px; font-size: 110%; margin-bottom: 10px;">

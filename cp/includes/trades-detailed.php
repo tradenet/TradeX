@@ -741,7 +741,7 @@
                   ?>
                   <tr bgcolor="<?php echo $color; ?>">
                     <td class="ta-right" style="padding-right: 4px;"><?php echo $counter++; ?></td>
-                    <td><?php echo $ip; ?></td>
+                    <td><?php echo h($ip); ?></td>
                     <td style="padding: 0px;" class="va-middle">
                       <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">
                         <?php if( $percent >= 60 ) echo "<span>$percent%</span>"; ?>
@@ -782,7 +782,7 @@
                   ?>
                   <tr bgcolor="<?php echo $color; ?>">
                     <td class="ta-right" style="padding-right: 4px;"><?php echo $counter++; ?></td>
-                    <td><?php echo $ip; ?></td>
+                    <td><?php echo h($ip); ?></td>
                     <td style="padding: 0px;" class="va-middle">
                       <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">
                         <?php if( $percent >= 60 ) echo "<span>$percent%</span>"; ?>
@@ -823,7 +823,7 @@
                   ?>
                   <tr bgcolor="<?php echo $color; ?>">
                     <td class="ta-right" style="padding-right: 4px;"><?php echo $counter++; ?></td>
-                    <td><?php echo $ip; ?></td>
+                    <td><?php echo h($ip); ?></td>
                     <td style="padding: 0px;" class="va-middle">
                       <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">
                         <?php if( $percent >= 60 ) echo "<span>$percent%</span>"; ?>
@@ -868,7 +868,7 @@
                   ?>
                   <tr bgcolor="<?php echo $color; ?>">
                     <td class="ta-right" style="padding-right: 4px;"><?php echo $counter++; ?></td>
-                    <td><?php echo $proxy; ?></td>
+                    <td><?php echo h($proxy); ?></td>
                     <td style="padding: 0px;" class="va-middle">
                       <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">
                         <?php if( $percent >= 60 ) echo "<span>$percent%</span>"; ?>
@@ -909,7 +909,7 @@
                   ?>
                   <tr bgcolor="<?php echo $color; ?>">
                     <td class="ta-right" style="padding-right: 4px;"><?php echo $counter++; ?></td>
-                    <td><?php echo $proxy; ?></td>
+                    <td><?php echo h($proxy); ?></td>
                     <td style="padding: 0px;" class="va-middle">
                       <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">
                         <?php if( $percent >= 60 ) echo "<span>$percent%</span>"; ?>
@@ -950,7 +950,7 @@
                   ?>
                   <tr bgcolor="<?php echo $color; ?>">
                     <td class="ta-right" style="padding-right: 4px;"><?php echo $counter++; ?></td>
-                    <td><?php echo $proxy; ?></td>
+                    <td><?php echo h($proxy); ?></td>
                     <td style="padding: 0px;" class="va-middle">
                       <div class="percent-bar ta-right" style="width: <?php echo $percent; ?>%;">
                         <?php if( $percent >= 60 ) echo "<span>$percent%</span>"; ?>

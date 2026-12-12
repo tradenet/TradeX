@@ -3,13 +3,13 @@ require_once 'geoip-utility.php';
 include 'global-header.php';
 include 'global-menu.php';
 
-$_REQUEST['log'] = isset($_REQUEST['log']) ? $_REQUEST['log'] : 'In';
+$_REQUEST['log'] = isset($_REQUEST['log']) && in_array($_REQUEST['log'], array('In', 'Out', 'Clicks'), true) ? $_REQUEST['log'] : 'In';
 
 $quality_colors = array('#5F8C02', '#EA8612', '#D52727');
 ?>
 
     <div class="centered-header">
-      Country Stats: <?php echo $_REQUEST['log']; ?> Last 24 Hours
+      Country Stats: <?php echo h($_REQUEST['log']); ?> Last 24 Hours
     </div>
 
     <div class="block-center fw-bold ta-center" style="width: 800px; font-size: 110%; margin-bottom: 10px;">
@@ -24,7 +24,7 @@ $quality_colors = array('#5F8C02', '#EA8612', '#D52727');
           <td style="width: 30px;"></td>
           <td class="ta-center">Country</td>
           <td class="ta-center" style="width: 100px;">% of Total</td>
-          <td class="ta-center" style="width: 70px;"><?php echo $_REQUEST['log']; ?></td>
+          <td class="ta-center" style="width: 70px;"><?php echo h($_REQUEST['log']); ?></td>
         </tr>
       </thead>
       <tbody>

@@ -147,6 +147,7 @@ function _xRegister()
     }
 
     $_REQUEST['domain'] = domain_from_url($_REQUEST['return_url'] ?? '');
+    $v->Register(preg_match('~^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$~', $_REQUEST['domain']) === 1, VT_IS_TRUE, "The 'URL to Send Traffic' field must use a plain host name");
 
     require_once 'dirdb.php';
     $db = new TradeDB();
@@ -219,7 +220,7 @@ function _xConfirmShow()
         $password = get_random_password();
 
         $db = new TradeDB();
-        $trade = $db->Update($confirm['domain'], array('status' => $defaults['status'], 'timestamp_autostop' => time(), 'password' => sha1($password)));
+        $trade = $db->Update($confirm['domain'], array('status' => $defaults['status'], 'timestamp_autostop' => time(), 'password' => tx_password_hash($password)));
         $trade['password'] = $password;
         $t->AssignByRef('g_trade', $trade);
 

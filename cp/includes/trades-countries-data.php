@@ -25,7 +25,7 @@ foreach( $geoip_country_codes as $i => $cc )
 
     <labels>
       <label x="5" y="95%" text_size="12" align="left">
-      <text><![CDATA[<b><?php echo $stat; ?> Last 24h for <?php echo $domain; ?></b>]]></text>
+      <text><![CDATA[<b><?php echo h($stat); ?> Last 24h for <?php echo h($domain); ?></b>]]></text>
     </label>
   </labels>
 </map>

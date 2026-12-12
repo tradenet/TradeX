@@ -305,7 +305,7 @@
           </div>
 
           <input type="hidden" name="r" value="_xTradesBulkEdit"/>
-          <input type="hidden" name="domain" value="<?php echo $_REQUEST['domain']; ?>"/>
+          <input type="hidden" name="domain" value="<?php echo h($_REQUEST['domain']); ?>"/>
         </form>
 
       </div>

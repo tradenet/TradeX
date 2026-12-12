@@ -17,6 +17,9 @@
 $cwd = getcwd();
 chdir(realpath(dirname(__FILE__)));
 
+// Visitor session helpers (signed JSON cookie)
+require_once __DIR__ . '/lib/tracker.php';
+
 // Store the original include path and adjust to cwd only
 $include_path = get_include_path();
 set_include_path('.');
@@ -71,7 +74,7 @@ $session = array(
     'cq'  => 1,
     'cl'  => 0,
     'v'   => array(),
-    'ei'  => isset($_GET['x']) ? explode('.', $_GET['x']) : array(),
+    'ei'  => isset($_GET['x']) && is_string($_GET['x']) ? tdx_clean_list(explode('.', $_GET['x']), TDX_REGEX_EXTERNAL) : array(),
     'ca'  => null,
     'ct'  => microtime_float(),
     'ni'  => $C['flag_filter_no_image'] ? true : false
@@ -83,18 +86,17 @@ $_SERVER['HTTP_USER_AGENT'] = str_replace('|', '', $_SERVER['HTTP_USER_AGENT'] ?
 $_SERVER['HTTP_REFERER'] = str_replace('|', '', $_SERVER['HTTP_REFERER'] ?? '');
 
 
-// Examine cookie
+// Examine cookie: only a correctly signed cookie is decoded
 if( isset($_COOKIE['tdxsess']) )
 {
     $is_unique = false;
-    $cookie_data = base64_decode($_COOKIE['tdxsess']);
-    $cookie_signature = sha1($C['keyphrase'] . $cookie_data);
-    $cookie_session = unserialize($cookie_data);
+    $cookie_data = tdx_cookie_data($C['keyphrase']);
+    $cookie_session = $cookie_data !== false ? tdx_session_decode($cookie_data) : false;
 
     // Bad signature, so get session information from file
-    if( !isset($_COOKIE['tdxsig']) || $_COOKIE['tdxsig'] != $cookie_signature )
+    if( $cookie_session === false )
     {
-        $cookie_session = @unserialize(@file_get_contents($session_file));
+        $cookie_session = tdx_session_read_file($session_file);
     }
 }
 
@@ -105,7 +107,7 @@ else
     if( file_exists($session_file) )
     {
         $is_unique = false;
-        $cookie_session = @unserialize(@file_get_contents($session_file));
+        $cookie_session = tdx_session_read_file($session_file);
     }
 }
 
@@ -151,13 +153,14 @@ if( isset($_SERVER['HTTP_REFERER']) && !empty($_SERVER['HTTP_REFERER']) )
                     {
                         if( preg_match('~' . substr($engine_parameters[$i], 1) . '~i', $parsed['path'], $matches) )
                         {
-                            $session['st'] = stripslashes($matches[1]);
+                            $session['st'] = substr(tdx_log_field(stripslashes($matches[1])), 0, 255);
                         }
                     }
                     else
                     {
                         parse_str($parsed['query'], $query);
-                        $session['st'] = stripslashes($query[$engine_parameters[$i]]);
+                        $tdx_term = isset($query[$engine_parameters[$i]]) ? $query[$engine_parameters[$i]] : '';
+                        $session['st'] = is_string($tdx_term) ? substr(tdx_log_field(stripslashes($tdx_term)), 0, 255) : null;
                     }
 
                     $session['t'] = 'search-engine';
@@ -224,7 +227,8 @@ if( $track_hit )
         list($session['c'], $session['cq']) = geoip_country($_SERVER['REMOTE_ADDR']);
 
         // Get system language
-        if( isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) && preg_match('~^([^,;]+)~', $_SERVER['HTTP_ACCEPT_LANGUAGE'], $matches) )
+        // Only keep well-formed language tags such as en or en-us
+        if( isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) && preg_match('~^\s*([a-z]{1,8}(?:-[a-z0-9]{1,8})*)\s*(?:[,;]|$)~i', $_SERVER['HTTP_ACCEPT_LANGUAGE'], $matches) )
         {
             $session['l'] = strtolower($matches[1]);
         }
@@ -238,16 +242,8 @@ if( $track_hit )
 
 
     // Generate session file
-    $session_dir = dirname($session_file);
-    if (!is_dir($session_dir)) {
-        @mkdir($session_dir, 0777, true);
-    }
-    
-    $fp = fopen($session_file, 'w');
-    flock($fp, LOCK_EX);
-    fwrite($fp, serialize($session));
-    flock($fp, LOCK_UN);
-    fclose($fp);
+    $serialized = tdx_session_encode($session);
+    tdx_session_write_file($session_file, $serialized);
 
 
     // Log search engine and search term
@@ -265,7 +261,7 @@ if( $track_hit )
     $logfile = $session['sys'] ? "data/system_stats/{$session['t']}-in" : "data/trade_stats/{$session['d']}-in";
     $fp = fopen($logfile, 'a');
     flock($fp, LOCK_EX);
-    fwrite($fp, "$now|{$_SERVER['REMOTE_ADDR']}|{$session['p']}|{$_SERVER['HTTP_USER_AGENT']}|{$session['c']}|{$_SERVER['HTTP_REFERER']}|{$_SERVER['REQUEST_URI']}|{$session['l']}\n");
+    fwrite($fp, "$now|{$_SERVER['REMOTE_ADDR']}|{$session['p']}|{$_SERVER['HTTP_USER_AGENT']}|{$session['c']}|{$_SERVER['HTTP_REFERER']}|" . tdx_log_field($_SERVER['REQUEST_URI']) . "|{$session['l']}\n");
     flock($fp, LOCK_UN);
     fclose($fp);
 
@@ -315,13 +311,15 @@ if( $track_hit )
     fclose($fp);
 
 
-    // Output Javascript code to set the session cookie
-    $serialized = serialize($session);
-    $expires = gmdate('D, d M Y H:i:s', $now + $session_length);
-    echo "<script language=\"JavaScript\" type=\"text/javascript\">\n" .
-         "document.cookie='tdxsess=" . base64_encode($serialized) . "; expires=" . $expires . " GMT; path=/; domain={$C['cookie_domain']}';\n" .
-         "document.cookie='tdxsig=" . sha1($C['keyphrase'] . $serialized) . "; expires=" . $expires . " GMT; path=/; domain={$C['cookie_domain']}';\n" .
-         "</script>\n";
+    // Output Javascript code to set the session cookie (only with a private passphrase)
+    if( tdx_key_ok($C['keyphrase']) )
+    {
+        $expires = gmdate('D, d M Y H:i:s', $now + $session_length);
+        echo "<script language=\"JavaScript\" type=\"text/javascript\">\n" .
+             "document.cookie='tdxsess=" . base64_encode($serialized) . "; expires=" . $expires . " GMT; path=/; domain={$C['cookie_domain']}';\n" .
+             "document.cookie='tdxsig=" . tdx_sign($serialized, $C['keyphrase']) . "; expires=" . $expires . " GMT; path=/; domain={$C['cookie_domain']}';\n" .
+             "</script>\n";
+    }
 }
 
 

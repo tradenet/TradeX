@@ -240,7 +240,7 @@ function _stats_hourly_table_row($sh, $menu = 'trade-action-menu')
     $status_lc = strtolower($status);
     $system = ($menu == 'system-action-menu');
 ?>
-        <tr <?php if( !empty($sh->trade['color']) ) echo 'style="background-color: ' . $sh->trade['color'] . ';"'; ?> id="item-<?php echo $domain; ?>" class="ta-right">
+        <tr <?php if( !empty($sh->trade['color']) ) echo 'style="background-color: ' . h($sh->trade['color']) . ';"'; ?> id="item-<?php echo $domain; ?>" class="ta-right">
           <?php if( !empty($menu) ): ?>
           <td class="ta-center">
             <input type="checkbox" value="<?php echo $domain; ?>"/>
@@ -250,7 +250,7 @@ function _stats_hourly_table_row($sh, $menu = 'trade-action-menu')
             <?php
             if( isset($sh->trade['return_url']) ):
             ?>
-            <a href="<?php echo $sh->trade['return_url']; ?>" target="_blank" class="trade-link-hourly fw-bold <?php echo $status_lc; ?>" title="<?php echo $domain; ?> - <?php echo $status; ?>"><?php echo $domain; ?></a>
+            <a href="<?php echo h($sh->trade['return_url']); ?>" target="_blank" class="trade-link-hourly fw-bold <?php echo h($status_lc); ?>" title="<?php echo $domain; ?> - <?php echo h($status); ?>"><?php echo $domain; ?></a>
             <?php
             else:
                 echo $domain;

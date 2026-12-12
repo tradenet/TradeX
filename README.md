@@ -1,2 +1,54 @@
 https://itsawonder.icu
 
+# TradeX
+
+A PHP 8 port of JMB Software's TradeX traffic-trading script. It stores everything in flat files under `data/`; there is no database.
+
+## Keeping private files private
+
+Everything TradeX knows sits in plain files under the web root:
+
+| Path | Contains |
+| --- | --- |
+| `data/cp_user` | Control panel username and password hash |
+| `data/cp_sessions/` | One file per control panel session, named after the session ID |
+| `data/trades/` | Each trade's e-mail address and password hash |
+| `data/network_sites` | Logins for the other TradeX sites in your network |
+| `data/sessions/` | Visitor sessions, by IP address |
+| `logs/` | Error and click logs |
+
+These must never be served over HTTP.
+
+**Apache:** `data/`, `logs/`, `lib/`, `assets/`, `utilities/`, `cp/includes/` and `templates/_compiled/` contain `.htaccess` files that deny all access on Apache 2.2 and 2.4. They only work if `AllowOverride` allows them (`AllowOverride All`, or at least `AuthConfig Limit`).
+
+**nginx:** ignores `.htaccess` files. Add this inside the `server {}` block, **above** the `location ~ \.php$` block. Adjust the prefix if TradeX is in a subdirectory (for example `^/tradex/(…)`):
+
+```nginx
+    # Never serve TradeX data, logs, libraries, scripts or the repository
+    location ~ ^/(\.git|data|logs|lib|assets|utilities|cp/includes|templates/_compiled|deprecated)(/|$) {
+        deny all;
+        return 404;
+    }
+    location ~ ^/([^/]*\.md|\.gitignore|test-[^/]*\.php)$ {
+        deny all;
+        return 404;
+    }
+```
+
+**Check:** open `https://your-site/data/cp_user` in a browser. It must return 403 or 404. The control panel makes the same check on every page and shows a warning if the file can be downloaded.
+
+## Tracking passphrase
+
+`in.php`, `out.php` and `image.php` sign the visitor cookie with the passphrase from **Global Settings**. The copies in git hold a public default, so:
+
+- On a new install, log in to the control panel and save **Global Settings** once.
+- After every `git pull` that changes `in.php`, `out.php` or `image.php`, save **Global Settings** again. Saving writes your passphrase back into the three scripts.
+
+Until then the scripts still count and redirect traffic, but they ignore visitor cookies, and the control panel shows a warning and opens Global Settings.
+
+## Upgrading to the security fixes (Phase 1)
+
+- **Passwords:** admin and trade passwords are now stored with `password_hash()`. Existing SHA-1 hashes keep working and are upgraded at the next login.
+- **Control panel sessions:** sessions end after 4 hours without a request, and 7 days after login. The limits are `CP_SESSION_IDLE_TIMEOUT` and `CP_SESSION_DURATION` (in seconds) near the top of `cp/includes/functions.php`. Saving Global Settings rewrites `lib/config.php`, so don't define them there.
+- **Failed logins:** 10 failed logins from one IP address within 15 minutes block that address for the rest of the 15 minutes (control panel and trade stats are counted separately). The counters live in `data/login_failures/`. If TradeX is behind a proxy or CDN, make sure the web server sets `REMOTE_ADDR` to the visitor's address (for example with `mod_remoteip` or nginx `real_ip`); otherwise all visitors share one counter.
+- **Visitor cookies:** the cookie format changed, so returning visitors are counted as new once after the upgrade.

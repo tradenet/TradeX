@@ -51,7 +51,7 @@ function _xStatsLoginShow()
 {
     global $t, $C;
 
-    if( !isset($t->_variables['g_errors']) )
+    if( !isset($t->vars['g_errors']) )
     {
         $t->Assign('g_errors', array());
     }
@@ -71,7 +71,11 @@ function _xStatsShow()
     $v->Register(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', VT_NOT_EMPTY, "The 'Password' field is required");
 
     $trade = null;
-    if( !string_is_empty($_REQUEST['domain'] ?? '') && !string_is_empty($_REQUEST['password'] ?? '') )
+    if( login_throttled('trade') )
+    {
+        $v->SetError('Too many failed logins; please wait 15 minutes and try again');
+    }
+    else if( !string_is_empty($_REQUEST['domain'] ?? '') && !string_is_empty($_REQUEST['password'] ?? '') )
     {
         require_once 'dirdb.php';
 
@@ -81,7 +85,24 @@ function _xStatsShow()
         $v->Register(empty($trade), VT_NOT_TRUE, "The Domain you entered is not in our database");
         if( !empty($trade) )
         {
-            $v->Register(sha1($_REQUEST['password']), VT_EQUALS, "Invalid password for this domain", $trade['password']);
+            $rehash = false;
+            $valid = tx_password_verify($_REQUEST['password'], $trade['password'], $rehash);
+            $v->Register($valid, VT_IS_TRUE, "Invalid password for this domain");
+
+            // Upgrade a SHA-1 or outdated hash
+            if( $valid && $rehash )
+            {
+                $db->Update($trade['domain'], array('password' => tx_password_hash($_REQUEST['password'])));
+            }
+        }
+
+        if( empty($trade) || !$valid )
+        {
+            login_failed('trade');
+        }
+        else
+        {
+            login_clear('trade');
         }
     }
 
@@ -104,7 +125,7 @@ function _xForgotPasswordShow()
 {
     global $t, $C;
 
-    if( !isset($t->_variables['g_errors']) )
+    if( !isset($t->vars['g_errors']) )
     {
         $t->Assign('g_errors', array());
     }
@@ -189,7 +210,7 @@ function _xForgotPasswordConfirmed()
 
         require_once 'dirdb.php';
         $db = new TradeDB();
-        $trade = $db->Update($confirm['domain'], array('password' => sha1($password)));
+        $trade = $db->Update($confirm['domain'], array('password' => tx_password_hash($password)));
         $trade['password'] = $password;
         $t->AssignByRef('g_trade', $trade);
     }

@@ -207,10 +207,10 @@ function _stats_network_table_row($so, $site, $menu = 'site-action-menu')
     $status_lc = strtolower($status);
     $site = is_array($site) ? string_htmlspecialchars($site) : null;
 ?>
-        <tr <?php if( !empty($so->trade['color']) ) echo 'bgcolor="' . $so->trade['color'] . '"'; ?> id="item-<?php echo $id; ?>" class="ta-right<?php if( $so->i_raw_60 === STATS_UNKNOWN ) echo ' unknown'; ?>">
+        <tr <?php if( !empty($so->trade['color']) ) echo 'bgcolor="' . h($so->trade['color']) . '"'; ?> id="item-<?php echo h($id); ?>" class="ta-right<?php if( $so->i_raw_60 === STATS_UNKNOWN ) echo ' unknown'; ?>">
           <?php if( !empty($menu) ): ?>
           <td class="ta-center">
-            <input type="checkbox" value="<?php echo $id; ?>"/>
+            <input type="checkbox" value="<?php echo h($id); ?>"/>
           </td>
           <?php endif; ?>
           <td class="va-middle" style="padding-right: 4px;"<?php if( empty($menu) ): ?> colspan="2"<?php endif; ?>>

@@ -3,3 +3,4 @@ logs/*
 templates/toplist-random*
 SAVED_LINKS_STATIC_TOPLIST_PLAN.md
 
+data/login_failures/
