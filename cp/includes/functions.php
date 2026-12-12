@@ -487,26 +487,19 @@ function recompile_templates()
     return true;
 }
 
+// Run the control panel function named in the request. Only a bare _x name
+// is accepted: arguments are never taken from the request (they reached
+// helpers such as _xIncludeCapture($file)). Anything else runs $default.
 function cp_exec($function, $default = '_xIndexShow')
 {
-    if( empty($function) )
+    if( is_string($function) && preg_match('~^_x[a-zA-Z0-9_]+$~D', $function) === 1 &&
+        $function != '_xIncludeCapture' && function_exists($function) )
     {
-        call_user_func($default);
+        call_user_func($function);
         return;
     }
-    else if( preg_match('~^(_x[a-zA-Z0-9_]+)(\((.*?)\))?~', $function, $matches) )
-    {
-        $function = $matches[1];
-        $arguments = isset($matches[3]) ? explode(',', $matches[3]) : array();
 
-        if( function_exists($function) )
-        {
-            call_user_func_array($function, $arguments);
-            return;
-        }
-    }
-
-    trigger_error('Not a valid TradeX function', E_USER_ERROR);
+    call_user_func($default);
 }
 
 function check_image_resizer()
