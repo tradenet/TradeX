@@ -86,7 +86,18 @@ function _xRegister()
 
     require_once 'validator.php';
 
+    global $form_defaults;
+
     $_REQUEST = string_strip_tags($_REQUEST);
+
+    // Form fields are plain strings
+    foreach( array_keys($form_defaults) as $field )
+    {
+        if( !is_string($_REQUEST[$field] ?? null) )
+        {
+            $_REQUEST[$field] = '';
+        }
+    }
 
     $v =& Validator::Get();
 
@@ -96,6 +107,7 @@ function _xRegister()
     {
         require_once 'http.php';
         $http = new HTTP();
+        $http->restrict_targets = true;
         $v->Register($http->GET($_REQUEST['return_url'], null, true), VT_NOT_FALSE, "The 'URL to Send Traffic' does not seem to be working: " . $http->error);
         $_REQUEST['header'] = $http->response_headers;
         $_REQUEST['content'] = $http->body;
@@ -134,6 +146,7 @@ function _xRegister()
         {
             require_once 'http.php';
             $http = new HTTP();
+            $http->restrict_targets = true;
             $v->Register($http->GET($_REQUEST['banner'], null, true), VT_NOT_FALSE, "The 'Banner URL' does not seem to be working: " . $http->error);
         }
     }
@@ -178,14 +191,26 @@ function _xRegister()
         return _xRegisterShow();
     }
 
-    $_REQUEST = array_merge($_REQUEST, unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS)));
-    $password = $_REQUEST['password'] = get_random_password();
+    // Build the trade from the sign-up fields and the values worked out
+    // above; every other setting comes from the new trade defaults
+    $trade = array();
+    foreach( array('return_url', 'email', 'site_name', 'site_description', 'icq', 'nickname', 'banner',
+                   'domain', 'server_ip', 'dns', 'header', 'content', 'categories') as $field )
+    {
+        if( isset($_REQUEST[$field]) )
+        {
+            $trade[$field] = $_REQUEST[$field];
+        }
+    }
 
-    $t->AssignByRef('g_trade', $_REQUEST);
+    $trade = array_merge($trade, unserialize(file_get_contents(FILE_NEW_TRADE_DEFAULTS), array('allowed_classes' => false)));
+    $password = $trade['password'] = get_random_password();
 
-    trade_add($_REQUEST, true);
+    $t->AssignByRef('g_trade', $trade);
 
-    $_REQUEST['password'] = $password;
+    trade_add($trade, true);
+
+    $trade['password'] = $_REQUEST['password'] = $password;
 
     $t->Display('register-complete.tpl');
 }

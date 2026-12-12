@@ -54,6 +54,14 @@ class HTTP
 
     var $error = null;
 
+    // When true, only fetch http/https URLs on the standard ports whose host
+    // resolves to public addresses (checked again on every redirect). Turn it
+    // on for URLs that come from visitors, such as trade sign-ups.
+    var $restrict_targets = false;
+
+    // Stop reading a response after this many bytes
+    var $max_response_size = 4194304;
+
     function __construct()
     {
     }
@@ -85,7 +93,14 @@ class HTTP
 
             // Resolve hostname
             $ip_address = gethostbyname($hostname);
-            if( $ip_address != $hostname )
+
+            if( $this->restrict_targets && ($target_error = HTTP::CheckTarget($scheme, $hostname, $port, $ip_address)) !== null )
+            {
+                $this->error = $target_error;
+                return false;
+            }
+
+            if( $ip_address != $hostname || filter_var($hostname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false )
             {
                 // Set default HTTP port
                 if( empty($port) )
@@ -93,14 +108,14 @@ class HTTP
                     $port = $scheme == HTTP_SCHEME_HTTPS ? 443 : 80;
                 }
 
-                // SSL connection
-                if( $scheme == HTTP_SCHEME_HTTPS )
-                {
-                    $ip_address = 'ssl://' . $ip_address;
-                }
+                // Connect to the address that was resolved (and checked), and
+                // verify an SSL certificate against the hostname
+                $transport = $scheme == HTTP_SCHEME_HTTPS ? 'ssl' : 'tcp';
+                $context = stream_context_create(array('ssl' => array('peer_name' => $hostname,
+                                                                      'SNI_enabled' => true)));
 
                 // Open the connection
-                if( ($socket = @fsockopen($ip_address, $port, $errno, $errstr, $this->connect_timeout)) !== false )
+                if( ($socket = @stream_socket_client("$transport://$ip_address:$port", $errno, $errstr, $this->connect_timeout, STREAM_CLIENT_CONNECT, $context)) !== false )
                 {
                     // Send the request
                     fwrite($socket, $this->_generate_request($parsed_url, $method, $referrer, $data));
@@ -121,6 +136,11 @@ class HTTP
                         }
 
                         $response .= $chunk;
+
+                        if( strlen($response) > $this->max_response_size )
+                        {
+                            break;
+                        }
                     }
                     fclose($socket);
 
@@ -172,6 +192,49 @@ class HTTP
         }
 
         return $result;
+    }
+
+    // Returns null if a visitor-supplied URL may be fetched, or an error
+    // message. The hostname must resolve, and every address it resolves to
+    // must be public: no loopback, private, link-local or reserved ranges.
+    // $ip_address is set to the checked address to connect to, so a second
+    // DNS lookup cannot swap in another one.
+    static function CheckTarget($scheme, $hostname, $port, &$ip_address = null)
+    {
+        $message = 'The URL must be a public http:// or https:// address';
+
+        if( $scheme != HTTP_SCHEME_HTTP && $scheme != HTTP_SCHEME_HTTPS )
+        {
+            return $message;
+        }
+
+        if( !empty($port) && !in_array((int)$port, array(80, 443), true) )
+        {
+            return $message;
+        }
+
+        if( !is_string($hostname) || !preg_match('~^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$~i', $hostname) )
+        {
+            return $message;
+        }
+
+        $addresses = gethostbynamel($hostname);
+        if( empty($addresses) )
+        {
+            return 'Could not resolve hostname';
+        }
+
+        foreach( $addresses as $address )
+        {
+            if( filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE) === false )
+            {
+                return $message;
+            }
+        }
+
+        $ip_address = $addresses[0];
+
+        return null;
     }
 
     function _reset($url, $allow_redirect)

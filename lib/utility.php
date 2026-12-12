@@ -156,6 +156,8 @@ function grab_thumbs($trade, $url, $trigger_strings = '')
     $http = new HTTP();
     $http->connect_timeout = 5;
     $http->read_timeout = 10;
+    $http->restrict_targets = true;
+    $attempts = 0;
 
     if( !$http->GET($url) )
     {
@@ -184,6 +186,12 @@ function grab_thumbs($trade, $url, $trigger_strings = '')
                 }
 
                 $attributes['src'] = $http->_relative_to_absolute($url, $attributes['src']);
+
+                // Fetch a limited number of candidate images per page
+                if( ++$attempts > 50 )
+                {
+                    break;
+                }
 
                 if( $http->GET($attributes['src'], $url, true) )
                 {
@@ -2439,7 +2447,7 @@ function trade_add(&$data, $registered = false)
     {
         require_once 'textdb.php';
 
-        $data['confirm_id'] = md5(uniqid(rand(), true));
+        $data['confirm_id'] = bin2hex(random_bytes(16));
 
         $confdb = new RegisterConfirmsDB();
         $confdb->Add(array('confirm_id' => $data['confirm_id'],
