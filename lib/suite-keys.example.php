@@ -1,0 +1,22 @@
+<?php
+// Who may call TradeX's suite API (cp/api.php), and what they may do.
+//
+// Copy to lib/suite-keys.php (not in git), fill in, and make it readable
+// by TradeX but not writeable by it. Without lib/suite-keys.php the API is off.
+//
+//   secret      64 hex characters, the same as the caller's copy (NetPanel:
+//               this app's 'token' in its includes/config.local.php, made by
+//               NetPanel's tools/rotate-secrets.php tokens tradex)
+//   actions     the only actions this caller may use
+//   ips         optional: the only caller addresses accepted
+//   per_minute  optional: calls a minute (default 60)
+//
+// The contract is suite-api/API.md in the NetPanel repo.
+
+return array(
+    'netpanel' => array(
+        'secret' => '',
+        'actions' => array('stats'),
+        // 'ips' => array('10.0.0.5'),
+    ),
+);

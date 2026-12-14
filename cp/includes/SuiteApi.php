@@ -1,0 +1,255 @@
+<?php
+/**
+ * SuiteApi — signed calls between the suite's apps (SUITE-API-1).
+ *
+ * One file, copied unchanged into every PHP app that offers or calls a suite
+ * API. The specification is suite-api/API.md in the NetPanel repo; the Python
+ * twin is suite_api.py. Version this file there and keep every copy identical.
+ *
+ * Server (in the app's admin/api.php):
+ *
+ *   require __DIR__ . '/includes/SuiteApi.php';
+ *   $request = SuiteApi::verifyRequest($keys, $state_dir);   // exits with a JSON error if not valid
+ *   switch ($request['action']) { case 'stats': SuiteApi::sendOk([...]); ... }
+ *
+ *   $keys = [
+ *       'netpanel' => ['secret' => '<64 hex>', 'actions' => ['stats', 'run_cron'],
+ *                      'ips' => ['203.0.113.10'], 'per_minute' => 60],
+ *   ];
+ *   $state_dir: a folder the web server can write to and never serves (the app's data/ folder).
+ *
+ * Client:
+ *
+ *   $result = SuiteApi::call('https://app.example.com/admin/api.php', 'netpanel', $secret, 'stats');
+ *   // ['status' => 'ok', 'data' => [...]] or ['status' => 'error', 'message' => '...']
+ */
+
+declare(strict_types=1);
+
+final class SuiteApi
+{
+    public const VERSION = 'SUITE-API-1';
+    public const MAX_SKEW = 300;            // seconds a timestamp may differ from the server clock
+    public const NONCE_TTL = 600;           // seconds a nonce is remembered (more than twice MAX_SKEW)
+    public const MAX_BODY = 1048576;        // bytes
+    public const DEFAULT_PER_MINUTE = 60;   // successful calls per key per minute
+
+    /** The value signed with HMAC-SHA256. */
+    public static function stringToSign(string $method, string $action, string $timestamp, string $nonce, string $body): string
+    {
+        return implode("\n", [self::VERSION, strtoupper($method), $action, $timestamp, $nonce, hash('sha256', $body)]);
+    }
+
+    public static function signature(string $secret, string $method, string $action, string $timestamp, string $nonce, string $body): string
+    {
+        return hash_hmac('sha256', self::stringToSign($method, $action, $timestamp, $nonce, $body), $secret);
+    }
+
+    // ─── Server ───────────────────────────────────────────────────────────────
+
+    /**
+     * Check the current request. On success returns
+     * ['key' => key id, 'action' => action, 'params' => array from the JSON body];
+     * otherwise sends the JSON error and exits.
+     */
+    public static function verifyRequest(array $keys, string $state_dir): array
+    {
+        $headers = [];
+        foreach ($_SERVER as $name => $value) {
+            if (strncmp($name, 'HTTP_', 5) === 0) {
+                $headers[strtolower(str_replace('_', '-', substr($name, 5)))] = (string) $value;
+            }
+        }
+        $body = (string) file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
+        $result = self::check(
+            $keys, $state_dir, (string) ($_SERVER['REQUEST_METHOD'] ?? ''), (string) ($_GET['action'] ?? ''),
+            $headers, $body, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), time()
+        );
+        if (!$result['ok']) {
+            self::sendError($result['http'], $result['message']);
+        }
+        return ['key' => $result['key'], 'action' => $result['action'], 'params' => $result['params']];
+    }
+
+    /**
+     * The checks themselves, without sending anything (for tests and other frameworks).
+     * $headers: lower-case names. Returns ['ok' => bool, 'http' => int, 'message' => string,
+     * 'key' => ?string, 'action' => string, 'params' => array].
+     */
+    public static function check(array $keys, string $state_dir, string $method, string $action, array $headers,
+                                 string $body, string $remote_ip, int $now): array
+    {
+        $key_id = (string) ($headers['x-suite-key'] ?? '');
+        $fail = function (int $http, string $message, string $why) use ($state_dir, $key_id, $action, $remote_ip, $now): array {
+            self::audit($state_dir, $now, $key_id, $remote_ip, $action, "refused $http: $why");
+            return ['ok' => false, 'http' => $http, 'message' => $message, 'key' => null, 'action' => $action, 'params' => []];
+        };
+
+        $method = strtoupper($method);
+        if ($method !== 'GET' && $method !== 'POST') {
+            return $fail(405, 'Method not allowed', 'method');
+        }
+        if (strlen($body) > self::MAX_BODY) {
+            return $fail(413, 'Request too large', 'body size');
+        }
+        if (!preg_match('~^[a-z][a-z0-9_]{0,63}$~', $action)) {
+            return $fail(400, 'Unknown action', 'action name');
+        }
+
+        $timestamp = (string) ($headers['x-suite-timestamp'] ?? '');
+        $nonce = (string) ($headers['x-suite-nonce'] ?? '');
+        $signature = strtolower((string) ($headers['x-suite-signature'] ?? ''));
+        $key = $keys[$key_id] ?? null;
+        if (!is_array($key) || strlen((string) ($key['secret'] ?? '')) < 32) {
+            return $fail(401, 'Unauthorized', 'unknown key');
+        }
+        if (!empty($key['ips']) && !in_array($remote_ip, (array) $key['ips'], true)) {
+            return $fail(401, 'Unauthorized', 'address not allowed');
+        }
+        if (!preg_match('~^\d{1,12}$~', $timestamp) || abs($now - (int) $timestamp) > self::MAX_SKEW) {
+            return $fail(401, 'Unauthorized', 'timestamp');
+        }
+        if (!preg_match('~^[0-9a-f]{32}$~', $nonce)) {
+            return $fail(401, 'Unauthorized', 'nonce format');
+        }
+        $expected = self::signature((string) $key['secret'], $method, $action, $timestamp, $nonce, $body);
+        if (!hash_equals($expected, $signature)) {
+            return $fail(401, 'Unauthorized', 'signature');
+        }
+        if (!in_array($action, (array) ($key['actions'] ?? []), true)) {
+            return $fail(403, 'Action not allowed', 'action not allowed');
+        }
+
+        $params = [];
+        if ($body !== '') {
+            // A JSON object only ("{...}"); arrays and scalars are refused, as in suite_api.py
+            $params = str_starts_with(ltrim($body), '{') ? json_decode($body, true) : null;
+            if (!is_array($params)) {
+                return $fail(400, 'The body must be a JSON object', 'body');
+            }
+        }
+
+        // Single use, and the rate limit: both in one locked state file
+        $state_error = self::useNonceAndCount($state_dir, $key_id, $nonce, $now,
+                                              (int) ($key['per_minute'] ?? self::DEFAULT_PER_MINUTE));
+        if ($state_error !== null) {
+            return $fail($state_error[0], $state_error[1], $state_error[2]);
+        }
+
+        self::audit($state_dir, $now, $key_id, $remote_ip, $action, 'accepted');
+        return ['ok' => true, 'http' => 200, 'message' => '', 'key' => $key_id, 'action' => $action, 'params' => $params];
+    }
+
+    /** Returns null, or [http, message, log reason]. */
+    private static function useNonceAndCount(string $state_dir, string $key_id, string $nonce, int $now, int $per_minute): ?array
+    {
+        $file = rtrim($state_dir, '/') . '/suite-api-state.json';
+        $fh = @fopen($file, 'c+');
+        if ($fh === false || !flock($fh, LOCK_EX)) {
+            return [500, 'Server error', 'state file not writable'];
+        }
+        try {
+            $state = json_decode((string) stream_get_contents($fh), true);
+            $state = is_array($state) ? $state : [];
+            $nonces = array_filter((array) ($state['nonces'] ?? []), fn($expires) => $expires > $now);
+            if (isset($nonces[$nonce])) {
+                return [401, 'Unauthorized', 'nonce reused'];
+            }
+            $minute = intdiv($now, 60);
+            $rate = (array) ($state['rate'][$key_id] ?? []);
+            $count = ($rate['minute'] ?? null) === $minute ? (int) $rate['count'] : 0;
+            if ($count >= $per_minute) {
+                return [429, 'Too many requests', 'rate limit'];
+            }
+            $nonces[$nonce] = $now + self::NONCE_TTL;
+            $state['nonces'] = $nonces;
+            $state['rate'][$key_id] = ['minute' => $minute, 'count' => $count + 1];
+            ftruncate($fh, 0);
+            rewind($fh);
+            fwrite($fh, (string) json_encode($state));
+            fflush($fh);
+            return null;
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
+        }
+    }
+
+    private static function audit(string $state_dir, int $now, string $key_id, string $ip, string $action, string $result): void
+    {
+        $clean = fn(string $s) => substr(preg_replace('~[^\w.:\-]~', '?', $s), 0, 64);
+        $line = gmdate('Y-m-d\TH:i:s\Z', $now) . "\t" . $clean($key_id) . "\t" . $clean($ip) . "\t" .
+                $clean($action) . "\t" . $result . "\n";
+        @file_put_contents(rtrim($state_dir, '/') . '/suite-api.log', $line, FILE_APPEND | LOCK_EX);
+    }
+
+    public static function sendOk(array $data = []): void
+    {
+        self::send(200, ['status' => 'ok', 'data' => (object) $data]);
+    }
+
+    public static function sendError(int $http, string $message): void
+    {
+        self::send($http, ['status' => 'error', 'message' => $message]);
+    }
+
+    private static function send(int $http, array $payload): void
+    {
+        http_response_code($http);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // ─── Client ───────────────────────────────────────────────────────────────
+
+    /**
+     * Call another app's suite API. Returns its decoded JSON, or
+     * ['status' => 'error', 'message' => ...] when the call itself fails.
+     */
+    public static function call(string $url, string $key_id, string $secret, string $action, ?array $params = null,
+                                string $method = 'POST', int $timeout = 10): array
+    {
+        $method = strtoupper($method);
+        $body = ($params === null || $method === 'GET') ? '' : (string) json_encode((object) $params);
+        $timestamp = (string) time();
+        $nonce = bin2hex(random_bytes(16));
+        $headers = [
+            'Accept: application/json',
+            'X-Suite-Key: ' . $key_id,
+            'X-Suite-Timestamp: ' . $timestamp,
+            'X-Suite-Nonce: ' . $nonce,
+            'X-Suite-Signature: ' . self::signature($secret, $method, $action, $timestamp, $nonce, $body),
+        ];
+        if ($body !== '') {
+            $headers[] = 'Content-Type: application/json';
+        }
+
+        $ch = curl_init($url . (str_contains($url, '?') ? '&' : '?') . 'action=' . rawurlencode($action));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST  => $method,
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        ]);
+        if ($body !== '') {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+        }
+        $raw = curl_exec($ch);
+        $error = curl_error($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+
+        if ($raw === false) {
+            return ['status' => 'error', 'message' => 'Connection failed: ' . $error];
+        }
+        $decoded = json_decode((string) $raw, true);
+        if (!is_array($decoded) || !isset($decoded['status'])) {
+            return ['status' => 'error', 'message' => "Invalid response (HTTP $code)"];
+        }
+        return $decoded;
+    }
+}

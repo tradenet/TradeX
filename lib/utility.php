@@ -615,7 +615,8 @@ function generate_outlists($stats)
                 $age = $now - $settings['timestamp_autostop'];
                 if( $age < SECONDS_PER_DAY )
                 {
-                    $avg_in_minute = $ts['24h'][1] / ($age / SECONDS_PER_MINUTE);
+                    // At least one second: a trade activated in the same second would divide by zero
+                    $avg_in_minute = $ts['24h'][1] / (max($age, 1) / SECONDS_PER_MINUTE);
                 }
                 else
                 {
@@ -3104,6 +3105,15 @@ function dir_read($directory, $pattern, $type, $sort = true)
     $dh = opendir($directory);
     while( ($file = readdir($dh)) !== false )
     {
+        // Lists of files or folders skip hidden entries: the placeholders kept in git
+        // (.Empty_Directory.txt, .htaccess) are not records, and no record name may
+        // start with a dot (DirDB::ValidId). DIR_READ_ALL still lists everything,
+        // so dir_remove() can empty a folder.
+        if( $file[0] === '.' && !($type & DIR_READ_ALL) )
+        {
+            continue;
+        }
+
         if( $type & DIR_READ_ALL || (($type & DIR_READ_FILES) && is_file("$directory/$file")) || (($type & DIR_READ_DIRECTORIES) && is_dir("$directory/$file")) )
         {
             $contents[] = $file;

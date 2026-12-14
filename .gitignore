@@ -6,3 +6,6 @@ SAVED_LINKS_STATIC_TOPLIST_PLAN.md
 data/login_failures/
 data/tracker-config.php
 data/tracker-config.php.*.tmp
+
+# Suite API keys (secrets); template: lib/suite-keys.example.php
+/lib/suite-keys.php
