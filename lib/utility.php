@@ -312,6 +312,25 @@ function logs_get_all_files()
     return preg_grep(REGEX_IS_STATS_LOG, array_merge($sys, $trade));
 }
 
+// Number fields of a trade as numbers: the control panel's forms and the
+// import save them as typed, so an empty or text value would make the
+// stats code's arithmetic throw a TypeError and stop in.php
+function trade_numeric_settings(array $settings)
+{
+    static $fields = array('flag_force_instant_high', 'force_instant', 'force_instant_owed', 'force_hourly',
+                           'force_hourly_owed', 'trade_weight', 'push_to', 'push_weight', 'start_raws',
+                           'start_clicks', 'start_prod', 'min_raws', 'min_clicks', 'min_prod', 'max_out',
+                           'hourly_cap', 'daily_cap', 'timestamp_added', 'timestamp_autostop');
+
+    foreach( $fields as $field )
+    {
+        $value = trim((string)($settings[$field] ?? ''));
+        $settings[$field] = is_numeric($value) ? $value + 0 : 0;
+    }
+
+    return $settings;
+}
+
 function generate_outlists($stats)
 {
     global $C, $g_outlist_key, $g_stats_hourly, $g_stats_daily, $g_stats_minute;
@@ -341,6 +360,8 @@ function generate_outlists($stats)
 
         if( !empty($settings) )
         {
+            $settings = trade_numeric_settings($settings);
+
             // See if a new trade has met the rules for becoming active
             if( $settings['status'] == STATUS_NEW )
             {
