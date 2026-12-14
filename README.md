@@ -37,6 +37,14 @@ These must never be served over HTTP.
 
 **Check:** open `https://your-site/data/cp_user` in a browser. It must return 403 or 404. The control panel makes the same check on every page and shows a warning if the file can be downloaded.
 
+## Adults-only warning for TGP pages
+
+`js/age-gate.js` is the suite's adults-only warning: an unchanged copy of `suite-ui/age-gate.js`
+in the NetPanel repo. TradeX does not load it itself. It ships here so that every domain running
+TradeX also has a copy. TGPX's TGP pages on that domain load it from `/tx/js/age-gate.js`, so
+install TradeX in the `tx/` folder of each domain, as the installation guide recommends. If the
+copy is missing, the pages load TGPX's copy instead.
+
 ## Tracking passphrase
 
 `in.php`, `out.php` and `image.php` sign the visitor cookie with the passphrase from **Global Settings**. The control panel writes their settings, the passphrase included, to `data/tracker-config.php`. That file is generated and is not in git; the scripts themselves are never modified, so `git pull` updates them cleanly.
