@@ -77,9 +77,35 @@ switch( $request['action'] )
     case 'stats':
         SuiteApi::sendOk(SuiteStats());
 
+    case 'get_autologin_url':
+        SuiteApi::sendOk(SuiteAutologinUrl($keys[$request['key']], $request['key'], $state_dir, (string)($C['base_url'] ?? '')));
+
     default:
         // Allowed for the key, but not offered by this version of TradeX
         SuiteApi::sendError(404, 'Unknown action');
+}
+
+
+// A single-use, 60-second link that logs the browser in to the control panel
+// as the account the key names in 'autologin_as' (see autologin.php)
+function SuiteAutologinUrl(array $key, string $key_id, string $state_dir, string $base_url): array
+{
+    $account = $key['autologin_as'] ?? '';
+    if( !is_string($account) || $account === '' )
+    {
+        SuiteApi::sendError(403, 'Autologin is not set up');
+    }
+
+    // The link must be absolute: NetPanel only follows https:// links under the app's address
+    if( !preg_match('~^https?://[^/]+~i', $base_url) )
+    {
+        SuiteApi::sendError(503, "The app's URL is not set in its settings");
+    }
+
+    $token = SuiteApi::issueLoginToken($state_dir, $key_id, $account);
+
+    return array('url' => rtrim($base_url, '/') . '/cp/autologin.php?token=' . $token,
+                 'expires_in' => SuiteApi::LOGIN_TTL);
 }
 
 

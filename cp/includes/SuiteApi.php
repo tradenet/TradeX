@@ -33,6 +33,7 @@ final class SuiteApi
     public const NONCE_TTL = 600;           // seconds a nonce is remembered (more than twice MAX_SKEW)
     public const MAX_BODY = 1048576;        // bytes
     public const DEFAULT_PER_MINUTE = 60;   // successful calls per key per minute
+    public const LOGIN_TTL = 60;            // seconds an autologin token is valid
 
     /** The value signed with HMAC-SHA256. */
     public static function stringToSign(string $method, string $action, string $timestamp, string $nonce, string $body): string
@@ -169,6 +170,75 @@ final class SuiteApi
             fwrite($fh, (string) json_encode($state));
             fflush($fh);
             return null;
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
+        }
+    }
+
+    /**
+     * Autologin (get_autologin_url): a new single-use token that logs the browser in as
+     * $account within LOGIN_TTL seconds. Only its SHA-256 is stored.
+     */
+    public static function issueLoginToken(string $state_dir, string $key_id, string $account, ?int $now = null): string
+    {
+        $now ??= time();
+        $token = bin2hex(random_bytes(32));
+        $ok = self::withLoginTokens($state_dir, $now, function (array &$tokens) use ($token, $key_id, $account, $now): bool {
+            $tokens[hash('sha256', $token)] = ['expires' => $now + self::LOGIN_TTL, 'account' => $account, 'key' => $key_id];
+            return true;
+        });
+        if (!$ok) {
+            throw new RuntimeException('Login token store not writable');
+        }
+        self::audit($state_dir, $now, $key_id, '', 'get_autologin_url', 'login token for ' . substr(preg_replace('~[^\w.@\-]~', '?', $account), 0, 64));
+        return $token;
+    }
+
+    /**
+     * The account a token logs in as, or null. A token works once: it is removed
+     * whether or not it has expired.
+     */
+    public static function useLoginToken(string $state_dir, string $token, string $ip = '', ?int $now = null): ?string
+    {
+        $now ??= time();
+        if (!preg_match('~^[0-9a-f]{64}$~D', $token)) {
+            return null;
+        }
+        $found = null;
+        self::withLoginTokens($state_dir, $now, function (array &$tokens) use ($token, $now, &$found): bool {
+            $hash = hash('sha256', $token);
+            if (!isset($tokens[$hash])) {
+                return false;
+            }
+            $entry = $tokens[$hash];
+            unset($tokens[$hash]);
+            if ((int) ($entry['expires'] ?? 0) >= $now && is_string($entry['account'] ?? null)) {
+                $found = $entry;
+            }
+            return true;
+        });
+        self::audit($state_dir, $now, (string) ($found['key'] ?? ''), $ip, 'autologin',
+                    $found ? 'logged in as ' . substr(preg_replace('~[^\w.@\-]~', '?', $found['account']), 0, 64) : 'refused: unknown, used or expired token');
+        return $found['account'] ?? null;
+    }
+
+    /** Runs $change on the stored tokens (expired ones dropped) under a lock; saves if it returns true. */
+    private static function withLoginTokens(string $state_dir, int $now, callable $change): bool
+    {
+        $fh = @fopen(rtrim($state_dir, '/') . '/login-tokens.json', 'c+');
+        if ($fh === false || !flock($fh, LOCK_EX)) {
+            return false;
+        }
+        try {
+            $tokens = json_decode((string) stream_get_contents($fh), true);
+            $tokens = array_filter(is_array($tokens) ? $tokens : [], fn($t) => is_array($t) && (int) ($t['expires'] ?? 0) >= $now);
+            $save = $change($tokens);
+            ftruncate($fh, 0);
+            rewind($fh);
+            fwrite($fh, (string) json_encode((object) $tokens));
+            fflush($fh);
+            return $save;
         } finally {
             flock($fh, LOCK_UN);
             fclose($fh);

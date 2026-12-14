@@ -10,13 +10,16 @@
 //   actions     the only actions this caller may use
 //   ips         optional: the only caller addresses accepted
 //   per_minute  optional: calls a minute (default 60)
+//   autologin_as  for get_autologin_url: the control panel username (TradeX
+//               has one login, in data/cp_user)
 //
 // The contract is suite-api/API.md in the NetPanel repo.
 
 return array(
     'netpanel' => array(
         'secret' => '',
-        'actions' => array('stats'),
+        'actions' => array('stats', 'get_autologin_url'),
+        'autologin_as' => 'administrator',
         // 'ips' => array('10.0.0.5'),
     ),
 );
