@@ -22,4 +22,10 @@ return array(
         'autologin_as' => 'administrator',
         // 'ips' => array('10.0.0.5'),
     ),
+    // LinkX's central signup: LinkX's includes/suite-apps.php holds the same secret
+    'linkx-signup' => array(
+        'secret' => '',
+        'actions' => array('signup_form', 'create_account'),
+        'per_minute' => 20,
+    ),
 );

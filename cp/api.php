@@ -112,6 +112,13 @@ switch( $request['action'] )
         $started ? SuiteApi::sendOk(array('peers' => $peers, 'started' => 'blacklist sync; results in data/suite-api/jobs.log'))
                  : SuiteApi::sendError(409, 'The previous sync has not finished yet');
 
+    case 'signup_form':
+        require_once 'signup.php';
+        SuiteApi::sendOk(trade_register_form());
+
+    case 'create_account':
+        SuiteApi::sendOk(SuiteCreateAccount($request['params']));
+
     case 'list_peers':
         SuiteApi::sendOk(array('peers' => SuitePeers()));
 
@@ -194,4 +201,53 @@ function SuiteStats(): array
                  'out_24h' => (int)$total->o_raw_24,
                  // When in.php/out.php last updated the stats (once a minute while traffic arrives)
                  'last_stats_update' => is_file(FILE_TIME_STATS) ? date('Y-m-d H:i:s', filemtime(FILE_TIME_STATS)) : null);
+}
+
+
+/**
+ * create_account (LinkX's central signup): the registration page's own code, without
+ * its Turnstile check (LinkX checks the visitor). params: member_id (32 hex, the suite
+ * member ID), dry_run (check only), password (the member's chosen password, sent once
+ * and stored only as a hash), account (the registration fields).
+ */
+function SuiteCreateAccount(array $params)
+{
+    global $C;
+
+    require_once 'signup.php';
+
+    $member_id = $params['member_id'] ?? null;
+    if( !is_string($member_id) || !preg_match('~^[0-9a-f]{32}$~', $member_id) )
+    {
+        SuiteApi::sendError(400, 'member_id must be 32 lower-case hex characters');
+    }
+
+    if( !is_array($params['account'] ?? null) || !is_string($params['password'] ?? null) )
+    {
+        SuiteApi::sendError(400, 'account must be an object of registration fields, and password a string');
+    }
+
+    if( empty($C['flag_accept_new_trades']) )
+    {
+        return array('accepted' => false, 'created' => false, 'errors' => array('New trades are not being accepted at this time'),
+                     'account' => '', 'status' => null);
+    }
+
+    $input = array();
+    foreach( trade_register_fields() as $field )
+    {
+        $input[$field] = is_scalar($params['account'][$field] ?? null) ? (string)$params['account'][$field] : '';
+    }
+
+    $dry_run = !empty($params['dry_run']);
+    $result = trade_register($input, array('dry_run' => $dry_run, 'password' => $params['password'], 'suite_member_id' => $member_id));
+    $errors = array_values(array_map(fn($e) => html_entity_decode(strip_tags((string)$e), ENT_QUOTES), $result['errors']));
+
+    return array('accepted' => !count($errors),
+                 'created' => !$dry_run && !count($errors),
+                 'errors' => $errors,
+                 'account' => (string)($input['domain'] ?? ''),
+                 'status' => (!$dry_run && !count($errors)) ? strtolower((string)($result['trade']['status'] ?? '')) : null,
+                 'traffic_url' => (string)($C['traffic_url'] ?? ''),
+                 'login_url' => rtrim((string)($C['base_url'] ?? ''), '/') . '/trade-stats.php');
 }

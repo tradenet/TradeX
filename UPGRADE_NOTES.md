@@ -609,6 +609,6 @@ For issues related to:
 
 - The registration form uses the suite's shared Turnstile check, `lib/SuiteCaptcha.php`. Its master copy is `suite-api/SuiteCaptcha.php` in the NetPanel repo, described in `suite-api/CAPTCHA.md`.
 - Global Settings → Cloudflare Turnstile has the Site Key and Secret Key. "Use Turnstile on registration form" refuses every registration until both keys are entered, and the settings won't save that combination.
-- Removed: `code.php`, `lib/captcha.php`, `assets/captcha.ttf`, `assets/captcha-words.txt`, the `CaptchasDB` class, and the Code Length and words-file settings. `data/captchas` is no longer used and can be deleted.
+- Removed: `code.php`, `lib/captcha.php`, `assets/captcha.ttf`, `assets/captcha-words.txt`, the `CaptchasDB` class, and the Code Length and words-file settings. `data/captchas` is gone from the repository too; an existing copy can be deleted.
 - The main site's Content-Security-Policy allows scripts and frames from `https://challenges.cloudflare.com`.
 - **After upgrading, run Templates → Recompile All Templates.** Until then the compiled register page still shows the old image CAPTCHA.

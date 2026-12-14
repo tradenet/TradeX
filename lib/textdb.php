@@ -482,6 +482,27 @@ class NetworkDB extends TextDB
     }
 }
 
+// Trades created through LinkX's central signup, and their suite member ID
+class SuiteMembersDB extends TextDB
+{
+
+    function __construct()
+    {
+        $this->db_file = FILE_SUITE_MEMBERS;
+        $this->primary_key = 'domain';
+        $this->sorter = 'domain';
+        $this->auto_increment = false;
+        $this->fields = array('domain',
+                              'member_id',
+                              'timestamp');
+    }
+
+    function Defaults()
+    {
+        return parent::_defaults();
+    }
+}
+
 class RegisterConfirmsDB extends TextDB
 {
 

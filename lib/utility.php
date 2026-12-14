@@ -50,6 +50,7 @@ define('FILE_OUTLIST_PRIMARY', DIR_DATA . '/outlist_primary');
 define('FILE_OUTLIST_SECONDARY', DIR_DATA . '/outlist_secondary');
 define('FILE_OUTLIST_FORCES', DIR_DATA . '/outlist_forces');
 define('FILE_REGISTER_CONFIRMS', DIR_DATA . '/register_confirms');
+define('FILE_SUITE_MEMBERS', DIR_DATA . '/suite_members');
 define('FILE_PASSWORD_CONFIRMS', DIR_DATA . '/password_confirms');
 define('DIR_LOGIN_FAILURES', DIR_DATA . '/login_failures');
 define('LOGIN_MAX_FAILURES', 10);
@@ -2558,6 +2559,14 @@ function trade_delete($domains)
         }
 
         $db->Delete($domain);
+
+        // The trade's suite member ID (LinkX's central signup), if it has one
+        if( is_file(FILE_SUITE_MEMBERS) )
+        {
+            require_once 'textdb.php';
+            $members = new SuiteMembersDB();
+            $members->Delete($domain);
+        }
 
         file_delete(DIR_TRADE_STATS . "/$domain");
         file_delete(DIR_TRADE_STATS . "/$domain-clicks");
