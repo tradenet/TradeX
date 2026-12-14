@@ -37,12 +37,17 @@ switch($GLOBALS['argv'][1])
         build_all_saved_links_toplists_cron();
         break;
 
+    case '--network-sync-blacklist':
+        $exit_code = _xCronNetworkSyncBlacklist();
+        break;
+
     default:
         CronAppendLog(FILE_LOG_CRON, 'Invalid command line argument: ' . $GLOBALS['argv'][1]);
         break;
 }
 
 CronAppendLog(FILE_LOG_CRON, 'Cron exiting...', true);
+exit($exit_code ?? 0);
 
 function _xCronGrabThumbs()
 {
@@ -83,6 +88,32 @@ function _xCronGrabThumbs()
     }
 
     CronAppendLog(FILE_LOG_GRABBER, 'Grabber exiting...', true);
+}
+
+// Send this site's blacklists to every network site, as the control panel's
+// Network Sync does with only "Blacklist" ticked. One line per site.
+function _xCronNetworkSyncBlacklist()
+{
+    require_once 'network-util.php';
+    require_once 'textdb.php';
+
+    if( ($payload = network_sync_payload(array(NETWORK_SYNC_BLACKLIST))) === false )
+    {
+        echo "The blacklists could not be encoded; check that they are valid UTF-8\n";
+        return 1;
+    }
+
+    $db = new NetworkDB();
+    $failed = 0;
+    foreach( $db->RetrieveAll() as $site )
+    {
+        $result = network_sync_site($site, $payload);
+        echo $site['domain'] . ': ' . ($result === true ? 'synced' : 'failed: ' . html_entity_decode((string)$result, ENT_QUOTES)) . "\n";
+        $failed += $result === true ? 0 : 1;
+    }
+
+    CronAppendLog(FILE_LOG_CRON, 'Network blacklist sync finished' . ($failed ? ", $failed site(s) failed" : ''));
+    return $failed ? 1 : 0;
 }
 
 function CronAppendLog($file, $message, $time = false)

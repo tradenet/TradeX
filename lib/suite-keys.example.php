@@ -18,7 +18,7 @@
 return array(
     'netpanel' => array(
         'secret' => '',
-        'actions' => array('stats', 'get_autologin_url'),
+        'actions' => array('stats', 'get_autologin_url', 'approve_trades', 'run_cron', 'sync_network', 'list_peers'),
         'autologin_as' => 'administrator',
         // 'ips' => array('10.0.0.5'),
     ),

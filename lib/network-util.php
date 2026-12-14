@@ -71,6 +71,111 @@ function network_url_ok($url)
 
 
 
+// The settings a network sync sends ($to_sync: NETWORK_SYNC_* values; $trades:
+// the domains of the trades to send), encoded as network.php's _xSync() reads
+// them, or false if they cannot be encoded. Used by the control panel's
+// Network Sync and by cron.php --network-sync-blacklist.
+function network_sync_payload(array $to_sync, array $trades = array())
+{
+    $settings = array();
+    
+    if( in_array(NETWORK_SYNC_BLACKLIST, $to_sync) )
+    {
+        $settings[NETWORK_SYNC_BLACKLIST] = array();
+
+        foreach( dir_read_files(DIR_BLACKLIST) as $bl_file )
+        {
+            $settings[NETWORK_SYNC_BLACKLIST][$bl_file] = file_get_contents(DIR_BLACKLIST . '/' . $bl_file);
+        }
+    }
+
+
+    if( in_array(NETWORK_SYNC_CATEGORIES, $to_sync) )
+    {
+        $settings[NETWORK_SYNC_CATEGORIES] = file_get_contents(FILE_CATEGORIES);
+    }
+
+
+    if( in_array(NETWORK_SYNC_COUNTRIES, $to_sync) )
+    {
+        $settings[NETWORK_SYNC_COUNTRIES] = file_get_contents(FILE_COUNTRIES);
+    }
+
+
+    if( in_array(NETWORK_SYNC_GROUPS, $to_sync) )
+    {
+        $settings[NETWORK_SYNC_GROUPS] = file_get_contents(FILE_GROUPS);
+    }
+
+
+    if( in_array(NETWORK_SYNC_NETWORK_SITES, $to_sync) )
+    {
+        require_once 'textdb.php';
+        $db = new NetworkDB();
+        $settings[NETWORK_SYNC_NETWORK_SITES] = $db->RetrieveAll();
+    }
+
+
+    if( in_array(NETWORK_SYNC_SEARCH_ENGINES, $to_sync) )
+    {
+        $settings[NETWORK_SYNC_SEARCH_ENGINES] = file_get_contents(FILE_SEARCH_ENGINES);
+    }
+
+
+    if( in_array(NETWORK_SYNC_SKIM_SCHEMES, $to_sync) )
+    {
+        $settings[NETWORK_SYNC_SKIM_SCHEMES] = array();
+
+        foreach( dir_read_files(DIR_SKIM_SCHEMES) as $ss_file )
+        {
+            $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file] = array();
+            $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file]['merged'] = file_get_contents(DIR_SKIM_SCHEMES . '/' . $ss_file);
+            $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file]['base'] = file_get_contents(DIR_SKIM_SCHEMES_BASE . '/' . $ss_file);
+            $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file]['dynamic'] = file_get_contents(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $ss_file);
+        }
+    }
+
+    if( in_array(NETWORK_SYNC_TRADES, $to_sync) )
+    {
+        require_once 'dirdb.php';
+        $db = new TradeDB();
+
+        $settings[NETWORK_SYNC_TRADES] = array();
+
+        foreach( $trades as $trade )
+        {
+            $trade = $db->Retrieve($trade);
+
+            if( !empty($trade) )
+            {
+                $settings[NETWORK_SYNC_TRADES][] = $trade;
+            }
+        }
+    }
+
+
+    if( in_array(NETWORK_SYNC_TRADE_RULES, $to_sync) )
+    {
+        $settings[NETWORK_SYNC_TRADE_RULES] = file_get_contents(FILE_TRADE_RULES);
+    }
+
+    if( ($settings = json_encode($settings)) === false )
+    {
+        return false;
+    }
+
+    return base64_encode($settings);
+}
+
+// Send a sync payload to one network site: true, or the error to show
+function network_sync_site(array $site, string $payload)
+{
+    $nr = new NetworkRequest($site, NETWORK_FNC_SYNC, array('sync' => $payload));
+    return $nr->Execute() === false ? $nr->error : true;
+}
+
+
+
 class NetworkRequest
 {
     var $url;

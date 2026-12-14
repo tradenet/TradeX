@@ -553,98 +553,12 @@ function _xNetworkSync()
     // Cache settings for next request
     if( isset($_REQUEST['cache']) )
     {
-        $settings = array();
-        $to_sync = explode(',', $_REQUEST['settings']);
-
-        if( in_array(NETWORK_SYNC_BLACKLIST, $to_sync) )
-        {
-            $settings[NETWORK_SYNC_BLACKLIST] = array();
-
-            foreach( dir_read_files(DIR_BLACKLIST) as $bl_file )
-            {
-                $settings[NETWORK_SYNC_BLACKLIST][$bl_file] = file_get_contents(DIR_BLACKLIST . '/' . $bl_file);
-            }
-        }
-
-
-        if( in_array(NETWORK_SYNC_CATEGORIES, $to_sync) )
-        {
-            $settings[NETWORK_SYNC_CATEGORIES] = file_get_contents(FILE_CATEGORIES);
-        }
-
-
-        if( in_array(NETWORK_SYNC_COUNTRIES, $to_sync) )
-        {
-            $settings[NETWORK_SYNC_COUNTRIES] = file_get_contents(FILE_COUNTRIES);
-        }
-
-
-        if( in_array(NETWORK_SYNC_GROUPS, $to_sync) )
-        {
-            $settings[NETWORK_SYNC_GROUPS] = file_get_contents(FILE_GROUPS);
-        }
-
-
-        if( in_array(NETWORK_SYNC_NETWORK_SITES, $to_sync) )
-        {
-            require_once 'textdb.php';
-            $db = new NetworkDB();
-            $settings[NETWORK_SYNC_NETWORK_SITES] = $db->RetrieveAll();
-        }
-
-
-        if( in_array(NETWORK_SYNC_SEARCH_ENGINES, $to_sync) )
-        {
-            $settings[NETWORK_SYNC_SEARCH_ENGINES] = file_get_contents(FILE_SEARCH_ENGINES);
-        }
-
-
-        if( in_array(NETWORK_SYNC_SKIM_SCHEMES, $to_sync) )
-        {
-            $settings[NETWORK_SYNC_SKIM_SCHEMES] = array();
-
-            foreach( dir_read_files(DIR_SKIM_SCHEMES) as $ss_file )
-            {
-                $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file] = array();
-                $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file]['merged'] = file_get_contents(DIR_SKIM_SCHEMES . '/' . $ss_file);
-                $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file]['base'] = file_get_contents(DIR_SKIM_SCHEMES_BASE . '/' . $ss_file);
-                $settings[NETWORK_SYNC_SKIM_SCHEMES][$ss_file]['dynamic'] = file_get_contents(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $ss_file);
-            }
-        }
-
-        if( in_array(NETWORK_SYNC_TRADES, $to_sync) )
-        {
-            $trades = explode(',', $_REQUEST['trades']);
-
-            require_once 'dirdb.php';
-            $db = new TradeDB();
-
-            $settings[NETWORK_SYNC_TRADES] = array();
-
-            foreach( $trades as $trade )
-            {
-                $trade = $db->Retrieve($trade);
-
-                if( !empty($trade) )
-                {
-                    $settings[NETWORK_SYNC_TRADES][] = $trade;
-                }
-            }
-        }
-
-
-        if( in_array(NETWORK_SYNC_TRADE_RULES, $to_sync) )
-        {
-            $settings[NETWORK_SYNC_TRADE_RULES] = file_get_contents(FILE_TRADE_RULES);
-        }
-
-
-        if( ($settings = json_encode($settings)) === false )
+        $trades = isset($_REQUEST['trades']) ? explode(',', $_REQUEST['trades']) : array();
+        if( ($settings = network_sync_payload(explode(',', $_REQUEST['settings']), $trades)) === false )
         {
             return JSON::Warning(array('response' => 'The data to sync could not be encoded; check that it is valid UTF-8'));
         }
 
-        $settings = base64_encode($settings);
         file_write(FILE_NETWORK_SYNC_CACHE, $settings);
     }
     else
@@ -665,10 +579,9 @@ function _xNetworkSync()
 
 
     // Sync settings to network site
-    $nr = new NetworkRequest($site, NETWORK_FNC_SYNC, array('sync' => $settings));
-    if( ($response = $nr->Execute()) === false )
+    if( ($error = network_sync_site($site, $settings)) !== true )
     {
-        return JSON::Warning(array('response' => $nr->error));
+        return JSON::Warning(array('response' => $error));
     }
 
     JSON::Success();
@@ -1295,20 +1208,7 @@ function _xTradesEnable()
         return JSON::Warning(array(JSON_KEY_DIALOG_CLOSE => true, JSON_KEY_MESSAGE => 'No valid trades were selected'));
     }
 
-    $now = time();
-
-    require_once 'dirdb.php';
-    $db = new TradeDB();
-
-    foreach( explode(',', $_REQUEST['domain']) as $domain )
-    {
-        $trade = $db->Retrieve($domain);
-
-        if( $trade['status'] != STATUS_ACTIVE )
-        {
-            $db->Update($trade['domain'], array('status' => STATUS_ACTIVE, 'timestamp_autostop' => $now));
-        }
-    }
+    trades_enable(explode(',', $_REQUEST['domain']));
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'The selected trades have been enabled',
                         JSON_KEY_JS => 'markEnabled("' . $_REQUEST['domain'] . '");'));

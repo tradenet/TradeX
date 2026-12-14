@@ -253,6 +253,75 @@ final class SuiteApi
         @file_put_contents(rtrim($state_dir, '/') . '/suite-api.log', $line, FILE_APPEND | LOCK_EX);
     }
 
+    // ─── Background jobs (PHP apps) ──────────────────────────────────────────
+    //
+    // Admin actions such as run_cron start the app's own command-line scripts
+    // (cron.php --rebuild, scanner.php 3…) instead of copying their code. They
+    // can run for minutes, so they run detached and the call returns at once.
+
+    /**
+     * Start the app's own command-line jobs in the background and return at once.
+     * $commands is a list of argument lists, each run in order with the PHP CLI,
+     * from $cwd, for example [['cron.php', '--hourly-stats'], ['cron.php', '--rebuild']].
+     * The output goes to jobs.log in the state directory. Returns false, and starts
+     * nothing, while the job of the same name is still running.
+     */
+    public static function startJob(string $state_dir, string $key_id, string $name, string $cwd, array $commands): bool
+    {
+        $state_dir = rtrim($state_dir, '/');
+        $lock = $state_dir . '/job-' . preg_replace('~[^A-Za-z0-9_\-]~', '_', $name) . '.lock';
+
+        // Refuse while the job holds its lock (the job keeps it until it ends)
+        $fh = @fopen($lock, 'c');
+        if ($fh === false) {
+            throw new RuntimeException("$lock could not be opened");
+        }
+        if (!flock($fh, LOCK_EX | LOCK_NB)) {
+            fclose($fh);
+            return false;
+        }
+        flock($fh, LOCK_UN);
+        fclose($fh);
+
+        $php = self::findProgram(['php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION, 'php'], [PHP_BINDIR, '/usr/bin', '/usr/local/bin']);
+        $log = $state_dir . '/jobs.log';
+        $stamp = '$(date -u +%Y-%m-%dT%H:%M:%SZ)';
+
+        // Every value is quoted; none comes from the request
+        $script = 'exec >>' . escapeshellarg($log) . ' 2>&1; cd ' . escapeshellarg($cwd) . ' || exit 1';
+        foreach ($commands as $argv) {
+            $line = implode(' ', array_map('escapeshellarg', $argv));
+            $label = escapeshellarg($name . ': ' . implode(' ', $argv));
+            $script .= "; echo \"$stamp start \"$label; " . escapeshellarg($php) . ' ' . $line
+                     . "; echo \"$stamp exit \$? \"$label";
+        }
+
+        $setsid = self::findProgram(['setsid'], ['/usr/bin', '/bin']);
+        $flock = self::findProgram(['flock'], ['/usr/bin', '/bin']);
+        $null = ['file', '/dev/null', 'r'];
+        $proc = proc_open([$setsid, '-f', $flock, '-n', $lock, '/bin/sh', '-c', $script],
+                          [0 => $null, 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $cwd);
+        if (!is_resource($proc)) {
+            throw new RuntimeException("Job $name could not be started");
+        }
+        proc_close($proc); // setsid -f returns as soon as the job is detached
+
+        self::audit($state_dir, time(), $key_id, $_SERVER['REMOTE_ADDR'] ?? '', $name, 'job started');
+        return true;
+    }
+
+    private static function findProgram(array $names, array $dirs): string
+    {
+        foreach ($names as $name) {
+            foreach ($dirs as $dir) {
+                if (is_executable("$dir/$name")) {
+                    return "$dir/$name";
+                }
+            }
+        }
+        throw new RuntimeException($names[0] . ' was not found');
+    }
+
     public static function sendOk(array $data = []): void
     {
         self::send(200, ['status' => 'ok', 'data' => (object) $data]);

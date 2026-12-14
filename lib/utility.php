@@ -2210,6 +2210,29 @@ function is_system_trade($trade)
     return file_exists(DIR_SYSTEM . "/$trade");
 }
 
+// Make trades active, as the control panel's Enable button does (used by it
+// and by the suite API). Returns how many trades changed.
+function trades_enable(array $domains)
+{
+    require_once 'dirdb.php';
+    $db = new TradeDB();
+    $now = time();
+    $changed = 0;
+
+    foreach( $domains as $domain )
+    {
+        $trade = $db->Retrieve($domain);
+
+        if( !empty($trade) && $trade['status'] != STATUS_ACTIVE )
+        {
+            $db->Update($trade['domain'], array('status' => STATUS_ACTIVE, 'timestamp_autostop' => $now));
+            $changed++;
+        }
+    }
+
+    return $changed;
+}
+
 function filter_system_trades($trades)
 {
     $return_string = false;

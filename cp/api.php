@@ -80,9 +80,64 @@ switch( $request['action'] )
     case 'get_autologin_url':
         SuiteApi::sendOk(SuiteAutologinUrl($keys[$request['key']], $request['key'], $state_dir, (string)($C['base_url'] ?? '')));
 
+    case 'approve_trades':
+        // New trades wait for an administrator to enable them; unconfirmed ones stay unconfirmed
+        $new = array();
+        foreach( get_trades() as $trade )
+        {
+            if( ($trade['status'] ?? '') === STATUS_NEW )
+            {
+                $new[] = $trade['domain'];
+            }
+        }
+        SuiteApi::sendOk(array('approved' => trades_enable(filter_system_trades($new))));
+
+    case 'run_cron':
+        // The every-15-minutes jobs of TradeX's cron documentation; thumbnail
+        // grabbing stays on its own twice-daily schedule
+        $started = SuiteApi::startJob($state_dir, $request['key'], 'run_cron', __DIR__,
+                                      array(array('cron.php', '--build-toplists'), array('cron.php', '--build-saved-link-toplists')));
+        $started ? SuiteApi::sendOk(array('started' => 'toplists, then saved link toplists'))
+                 : SuiteApi::sendError(409, 'The previous run has not finished yet');
+
+    case 'sync_network':
+        // Blacklists only: the other settings overwrite each peer's own and stay a
+        // choice made in the control panel's Network Sync
+        $peers = count(SuitePeers());
+        if( $peers == 0 )
+        {
+            SuiteApi::sendOk(array('peers' => 0, 'started' => FALSE));
+        }
+        $started = SuiteApi::startJob($state_dir, $request['key'], 'sync_network', __DIR__, array(array('cron.php', '--network-sync-blacklist')));
+        $started ? SuiteApi::sendOk(array('peers' => $peers, 'started' => 'blacklist sync; results in data/suite-api/jobs.log'))
+                 : SuiteApi::sendError(409, 'The previous sync has not finished yet');
+
+    case 'list_peers':
+        SuiteApi::sendOk(array('peers' => SuitePeers()));
+
     default:
         // Allowed for the key, but not offered by this version of TradeX
         SuiteApi::sendError(404, 'Unknown action');
+}
+
+
+// The network sites, without the control panel logins TradeX keeps for them
+function SuitePeers(): array
+{
+    require_once 'textdb.php';
+    $db = new NetworkDB();
+
+    $peers = array();
+    foreach( $db->RetrieveAll() as $site )
+    {
+        $peers[] = array('domain' => (string)$site['domain'],
+                         'url' => (string)$site['url'],
+                         'category' => (string)($site['category'] ?? ''),
+                         'owner' => (string)($site['owner'] ?? ''),
+                         'stats' => !empty($site['flag_stats']));
+    }
+
+    return $peers;
 }
 
 
