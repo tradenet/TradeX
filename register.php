@@ -151,12 +151,16 @@ function _xRegister()
         }
     }
 
+    // Cloudflare Turnstile through the suite's shared module; a missing key refuses the form
     if( !empty($C['flag_captcha_register']) )
     {
-        require_once 'captcha.php';
+        require_once 'SuiteCaptcha.php';
 
-        $captcha = new Captcha();
-        $captcha->Verify();
+        $captcha_error = SuiteCaptcha::verify($C['turnstile_site_key'] ?? '', $C['turnstile_secret_key'] ?? '', 'tradex-register');
+        if( $captcha_error !== null )
+        {
+            $v->SetError(SuiteCaptcha::message($captcha_error));
+        }
     }
 
     $_REQUEST['domain'] = domain_from_url($_REQUEST['return_url'] ?? '');

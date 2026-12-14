@@ -138,21 +138,27 @@
 
 
               <fieldset>
-                <legend>CAPTCHA Settings</legend>
+                <legend>Cloudflare Turnstile</legend>
 
                 <div class="field">
-                  <label>Code Length:</label>
+                  <label></label>
                   <span>
-                    <input type="text" size="5" value="<?php echo h($C['captcha_min']); ?>" name="captcha_min"/>
-                    to
-                    <input type="text" size="5" value="<?php echo h($C['captcha_max']); ?>" name="captcha_max"/>
-                    characters
+                    The registration form asks visitors to pass a <a href="https://developers.cloudflare.com/turnstile/" target="_blank">Cloudflare Turnstile</a>
+                    check when "Use Turnstile on registration form" is ticked. Get the keys for this domain from
+                    <a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank">dash.cloudflare.com</a>.
+                    The form refuses every registration until both keys are entered.
                   </span>
                 </div>
 
                 <div class="field">
-                  <label></label>
-                  <span><?php echo form_checkbox('flag_captcha_words', 'Use words file for CAPTCHA strings', isset($C['flag_captcha_words']) ? $C['flag_captcha_words'] : false); ?></span>
+                  <label>Site Key:</label>
+                  <span><input type="text" size="60" value="<?php echo h($C['turnstile_site_key'] ?? ''); ?>" name="turnstile_site_key"/></span>
+                </div>
+
+                <div class="field">
+                  <label>Secret Key:</label>
+                  <span><input type="password" size="60" value="" name="turnstile_secret_key" autocomplete="new-password"
+                               placeholder="<?php echo empty($C['turnstile_secret_key']) ? 'Not set' : 'Saved; leave empty to keep it'; ?>"/></span>
                 </div>
 
               </fieldset>
@@ -169,7 +175,7 @@
 
                 <div class="field">
                   <label></label>
-                  <span><?php echo form_checkbox('flag_captcha_register', 'Use CAPTCHA on registration form', isset($C['flag_captcha_register']) ? $C['flag_captcha_register'] : false); ?></span>
+                  <span><?php echo form_checkbox('flag_captcha_register', 'Use Turnstile on registration form', isset($C['flag_captcha_register']) ? $C['flag_captcha_register'] : false); ?></span>
                 </div>
 
                 <div class="field">

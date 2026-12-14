@@ -482,39 +482,6 @@ class NetworkDB extends TextDB
     }
 }
 
-class CaptchasDB extends TextDB
-{
-
-    function __construct()
-    {
-        $this->db_file = FILE_CAPTCHAS;
-        $this->primary_key = 'session';
-        $this->sorter = 'session';
-        $this->auto_increment = false;
-        $this->fields = array('session',
-                              'code',
-                              'timestamp');
-    }
-
-    function DeleteExpired()
-    {
-        $expired = time() - 86400;
-
-        foreach( $this->RetrieveAll() as $captcha )
-        {
-            if( $captcha['timestamp'] < $expired )
-            {
-                $this->Delete($captcha['session']);
-            }
-        }
-    }
-
-    function Defaults()
-    {
-        return parent::_defaults();
-    }
-}
-
 class RegisterConfirmsDB extends TextDB
 {
 

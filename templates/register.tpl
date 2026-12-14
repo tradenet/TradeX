@@ -1,19 +1,5 @@
 {template file="global-header.tpl" title="Register Your Site"}
 
-    <script language="JavaScript" type="text/javascript">
-    $(function()
-    {
-        // Reload CAPTCHA image
-        $('.captcha-reload')
-        .click(function()
-        {
-            $(this)
-            .siblings('.captcha-image')
-            .attr('src', 'code.php?' + Math.random());
-        });
-    });
-    </script>
-
     <form method="post" action="register.php">
 
       <table align="center" width="900" cellspacing="0" cellpadding="4">
@@ -110,10 +96,8 @@
         <tr>
           <td class="fw-bold ta-right va-top"><span class="required">*</span> Verification</td>
           <td>
-            <img src="code.php" class="captcha-image" />
-            <img src="images/reload-22x22.png" class="captcha-reload" />
-            <br />
-            <input type="text" name="captcha" size="20" />
+            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            <div class="cf-turnstile" data-sitekey="{$g_config.turnstile_site_key}" data-action="tradex-register"></div>
           </td>
         </tr>
         {/if}

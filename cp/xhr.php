@@ -1411,7 +1411,7 @@ function _xGlobalSettingsShow()
 
 function _xGlobalSettingsSave()
 {
-    
+    global $C;
 
     // Required fields
     $required = array('site_name' => 'Site Name',
@@ -1424,8 +1424,6 @@ function _xGlobalSettingsSave()
                       'email_name' => 'E-mail Name',
                       'date_format' => 'Date Format',
                       'time_format' => 'Time Format',
-                      'captcha_min' => 'Code Length (Min)',
-                      'captcha_max' => 'Code Length (Max)',
                       'site_name_min' => 'Site Name Length (Min)',
                       'site_name_max' => 'Site Name Length (Max)',
                       'site_description_min' => 'Site Description Length (Min)',
@@ -1488,6 +1486,18 @@ function _xGlobalSettingsSave()
         $v->Register(ctype_digit((string)($_REQUEST[$field] ?? '')), VT_IS_TRUE, "The '$label' field must be a whole number");
     }
     $v->Register(is_numeric($_REQUEST['fast_click'] ?? null), VT_IS_TRUE, "The 'Fast Click' field must be a number");
+
+    // Turnstile: an empty secret field keeps the saved key; the registration check needs both keys
+    $_REQUEST['turnstile_site_key'] = trim((string)($_REQUEST['turnstile_site_key'] ?? ''));
+    $_REQUEST['turnstile_secret_key'] = trim((string)($_REQUEST['turnstile_secret_key'] ?? ''));
+    if( $_REQUEST['turnstile_secret_key'] === '' )
+    {
+        $_REQUEST['turnstile_secret_key'] = (string)($C['turnstile_secret_key'] ?? '');
+    }
+    if( !empty($_REQUEST['flag_captcha_register']) && ($_REQUEST['turnstile_site_key'] === '' || $_REQUEST['turnstile_secret_key'] === '') )
+    {
+        $v->SetError('Enter both Turnstile keys, or untick "Use Turnstile on registration form"');
+    }
     $v->Register(string_is_empty($_REQUEST['magick_mogrify_path'] ?? '') || mogrify_path_ok($_REQUEST['magick_mogrify_path']), VT_IS_TRUE, 'The mogrify path must be an absolute path ending in /mogrify, or in /magick followed by " mogrify"');
     $v->Register(mogrify_options_ok($_REQUEST['magick_mogrify_options'] ?? ''), VT_IS_TRUE, 'The mogrify options may contain only letters, digits, spaces and + - " * . % : # , = /');
 
