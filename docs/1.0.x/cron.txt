@@ -12,5 +12,5 @@
 
 
 # Build toplists every 15 minutes
-* 0,15,30,45 * * * /usr/local/bin/php -q /home/username/public_html/tx/cp/cron.php --build-toplists
+0,15,30,45 * * * * /usr/local/bin/php -q /home/username/public_html/tx/cp/cron.php --build-toplists
 
