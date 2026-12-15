@@ -50,6 +50,7 @@
         <tr>
           <td class="ta-center" colspan="2">
             <input type="hidden" name="r" value="stats" />
+            <input type="hidden" name="login_token" value="{$g_login_token}" />
             <input type="submit" value="View Stats" />
           </td>
         </tr>

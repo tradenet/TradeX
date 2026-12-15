@@ -66,6 +66,39 @@ function stats_session_file($domain)
     return suite_private_dir(DIR_STATS_SESSIONS) . '/' . $domain;
 }
 
+// The stats login form carries a token that must match a cookie of this site
+// (double submit), so another site cannot log a visitor in to a trade of its
+// choosing (login CSRF). On HTTPS the __Host- prefix keeps other sites under the
+// same domain from setting that cookie.
+function stats_login_cookie_name()
+{
+    return is_https_request() ? '__Host-tradex_login' : 'tradex_login';
+}
+
+/** The token for the login form, set as a cookie if the visitor has none yet. */
+function stats_login_token()
+{
+    $name = stats_login_cookie_name();
+    $token = isset($_COOKIE[$name]) ? $_COOKIE[$name] : '';
+
+    if( !is_string($token) || !preg_match('~^[0-9a-f]{64}$~', $token) )
+    {
+        $token = bin2hex(random_bytes(32));
+        suite_cookie($name, $token, 0);
+        $_COOKIE[$name] = $token;
+    }
+
+    return $token;
+}
+
+function stats_login_token_valid()
+{
+    $cookie = isset($_COOKIE[stats_login_cookie_name()]) ? $_COOKIE[stats_login_cookie_name()] : '';
+    $posted = isset($_POST['login_token']) ? $_POST['login_token'] : '';
+
+    return is_string($cookie) && is_string($posted) && preg_match('~^[0-9a-f]{64}$~', $cookie) && hash_equals($cookie, $posted);
+}
+
 /** Start the trade's stats session (ending any other one it had). */
 function stats_session_start($domain)
 {

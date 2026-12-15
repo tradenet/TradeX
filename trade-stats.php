@@ -85,6 +85,7 @@ function _xStatsLoginShow()
         $t->Assign('g_errors', array());
     }
 
+    $t->Assign('g_login_token', stats_login_token());
     $t->Display('trade-stats-login.tpl');
 }
 
@@ -92,30 +93,45 @@ function _xStatsShow()
 {
     global $t, $C;
 
+    // A login takes its fields from a POST only, never from a link (where the password
+    // would end up in logs), and only with the login form's token (no login CSRF)
+    $posted = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+    $domain = $posted && isset($_POST['domain']) && is_string($_POST['domain']) ? $_POST['domain'] : '';
+    $password = $posted && isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+
     // Already logged in: the session's trade, not one named in the request
-    if( string_is_empty($_REQUEST['password'] ?? '') && ($trade = stats_session_trade()) !== null )
+    if( string_is_empty($password) && ($trade = stats_session_trade()) !== null )
     {
         return _xStatsRender($trade);
+    }
+
+    if( !$posted )
+    {
+        return _xStatsLoginShow();
     }
 
     require_once 'validator.php';
 
     $v =& Validator::Get();
 
-    $v->Register(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '', VT_NOT_EMPTY, "The 'Domain' field is required");
-    $v->Register(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', VT_NOT_EMPTY, "The 'Password' field is required");
+    $v->Register($domain, VT_NOT_EMPTY, "The 'Domain' field is required");
+    $v->Register($password, VT_NOT_EMPTY, "The 'Password' field is required");
 
     $trade = null;
-    if( login_throttled('trade') )
+    if( !stats_login_token_valid() )
+    {
+        $v->SetError('The login form has expired; please log in again');
+    }
+    else if( login_throttled('trade') )
     {
         $v->SetError('Too many failed logins; please wait 15 minutes and try again');
     }
-    else if( !string_is_empty($_REQUEST['domain'] ?? '') && !string_is_empty($_REQUEST['password'] ?? '') )
+    else if( !string_is_empty($domain) && !string_is_empty($password) )
     {
         require_once 'dirdb.php';
 
         $db = new TradeDB();
-        $trade = $db->Retrieve($_REQUEST['domain']);
+        $trade = $db->Retrieve($domain);
 
         $v->Register(empty($trade), VT_NOT_TRUE, "The Domain you entered is not in our database");
         $valid = false;
@@ -128,13 +144,13 @@ function _xStatsShow()
         else if( !empty($trade) )
         {
             $rehash = false;
-            $valid = tx_password_verify($_REQUEST['password'], $trade['password'], $rehash);
+            $valid = tx_password_verify($password, $trade['password'], $rehash);
             $v->Register($valid, VT_IS_TRUE, "Invalid password for this domain");
 
             // Upgrade a SHA-1 or outdated hash
             if( $valid && $rehash )
             {
-                $db->Update($trade['domain'], array('password' => tx_password_hash($_REQUEST['password'])));
+                $db->Update($trade['domain'], array('password' => tx_password_hash($password)));
             }
         }
 
