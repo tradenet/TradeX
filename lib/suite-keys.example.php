@@ -25,7 +25,8 @@ return array(
     // LinkX's central signup: LinkX's includes/suite-apps.php holds the same secret
     'linkx-signup' => array(
         'secret' => '',
-        'actions' => array('signup_form', 'create_account'),
+        // end_member_sessions and unlink_member: the shared member login (Phase 7)
+        'actions' => array('signup_form', 'create_account', 'end_member_sessions', 'unlink_member'),
         'per_minute' => 20,
     ),
 );

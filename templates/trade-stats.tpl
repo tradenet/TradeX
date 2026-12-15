@@ -5,6 +5,7 @@
         <td>
           <div class="ta-center">
             <h2>Stats For: {$g_trade.domain}</h2>
+            <a href="trade-stats.php?r=logout" class="fs-9pt">Log Out</a>
           </div>
 
           <table class="item-table" cellspacing="0" cellpadding="4" align="center">

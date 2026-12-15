@@ -2589,6 +2589,7 @@ function trade_delete($domains)
             $members->Delete($domain);
         }
 
+        file_delete(DIR_DATA . "/stats_sessions/$domain");
         file_delete(DIR_TRADE_STATS . "/$domain");
         file_delete(DIR_TRADE_STATS . "/$domain-clicks");
         file_delete(DIR_TRADE_STATS . "/$domain-history");

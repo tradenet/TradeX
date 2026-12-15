@@ -10,6 +10,14 @@
             </div>
           </td>
         </tr>
+        {if $g_logged_out}
+        <tr>
+          <td colspan="2">
+            <div class="ta-center">You have been logged out.</div>
+            <br />
+          </td>
+        </tr>
+        {/if}
         {if !empty($g_errors)}
         <tr>
           <td colspan="2">
@@ -45,6 +53,14 @@
             <input type="submit" value="View Stats" />
           </td>
         </tr>
+        {if !empty($g_suite_login_url)}
+        <tr>
+          <td class="ta-center" colspan="2">
+            <br />
+            Have a LinkX account? <a href="{$g_suite_login_url}"><b>Log in with LinkX</b></a>
+          </td>
+        </tr>
+        {/if}
       </table>
 
     </form>

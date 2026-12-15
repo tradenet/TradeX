@@ -122,6 +122,13 @@ switch( $request['action'] )
     case 'list_peers':
         SuiteApi::sendOk(array('peers' => SuitePeers()));
 
+    case 'end_member_sessions':
+    case 'unlink_member':
+        // Shared member login, from LinkX: see lib/suite-login.php
+        require_once DIR_LIB . '/suite-login.php';
+        $answer = $request['action'] == 'end_member_sessions' ? suite_end_member_sessions($request['params']) : suite_unlink_member($request['params']);
+        isset($answer['error']) ? SuiteApi::sendError($answer['error'], $answer['message']) : SuiteApi::sendOk($answer);
+
     default:
         // Allowed for the key, but not offered by this version of TradeX
         SuiteApi::sendError(404, 'Unknown action');

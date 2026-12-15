@@ -9,3 +9,6 @@ data/tracker-config.php.*.tmp
 
 # Suite API keys (secrets); template: lib/suite-keys.example.php
 /lib/suite-keys.php
+
+# Shared member login: LinkX address and key; template lib/suite-login-config.example.php
+/lib/suite-login-config.php

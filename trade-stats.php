@@ -19,6 +19,7 @@ require_once 'utility.php';
 
 
 $functions = array('stats' => '_xStatsShow',
+                   'logout' => '_xStatsLogout',
                    'forgot' => '_xForgotPasswordShow',
                    'remind' => '_xForgotPasswordConfirm',
                    'confirm' => '_xForgotPasswordConfirmed');
@@ -39,6 +40,11 @@ $t = new Template();
 $t->AssignByRef('g_config', $C);
 $t->AssignByRef('g_request', $_REQUEST);
 
+// Stats sessions and the shared member login from LinkX (lib/suite-login.php)
+require_once DIR_LIB . '/suite-login.php';
+$t->Assign('g_suite_login_url', suite_login_config() ? 'suite-login.php' : '');
+$t->Assign('g_logged_out', false);
+
 
 if( !$C['flag_allow_login'] )
 {
@@ -52,8 +58,21 @@ if( isset($functions[$r]) )
 {
     call_user_func($functions[$r]);
 }
+else if( ($trade = stats_session_trade()) !== null )
+{
+    _xStatsRender($trade);
+}
 else
 {
+    _xStatsLoginShow();
+}
+
+function _xStatsLogout()
+{
+    global $t;
+
+    stats_session_logout();
+    $t->Assign('g_logged_out', true);
     _xStatsLoginShow();
 }
 
@@ -72,6 +91,12 @@ function _xStatsLoginShow()
 function _xStatsShow()
 {
     global $t, $C;
+
+    // Already logged in: the session's trade, not one named in the request
+    if( string_is_empty($_REQUEST['password'] ?? '') && ($trade = stats_session_trade()) !== null )
+    {
+        return _xStatsRender($trade);
+    }
 
     require_once 'validator.php';
 
@@ -93,7 +118,14 @@ function _xStatsShow()
         $trade = $db->Retrieve($_REQUEST['domain']);
 
         $v->Register(empty($trade), VT_NOT_TRUE, "The Domain you entered is not in our database");
-        if( !empty($trade) )
+        $valid = false;
+        if( !empty($trade) && suite_login_required($trade['domain']) )
+        {
+            // Shared member login: a trade linked to a LinkX member logs in only there
+            $v->SetError('This trade is linked to your LinkX account: use "Log in with LinkX" below');
+            $trade = null;
+        }
+        else if( !empty($trade) )
         {
             $rehash = false;
             $valid = tx_password_verify($_REQUEST['password'], $trade['password'], $rehash);
@@ -121,6 +153,14 @@ function _xStatsShow()
         $t->Assign('g_errors', $v->GetErrors());
         return _xStatsLoginShow();
     }
+
+    stats_session_start($trade['domain']);
+    _xStatsRender($trade);
+}
+
+function _xStatsRender($trade)
+{
+    global $t;
 
     require_once 'lib/stats.php';
 
@@ -167,6 +207,7 @@ function _xForgotPasswordConfirm()
         if( !empty($trade) )
         {
             $v->Register(($_REQUEST['email'] ?? '') === (string)$trade['email'], VT_IS_TRUE, "The E-mail entered does not match the e-mail address for this domain");
+            $v->Register(suite_login_required($trade['domain']), VT_IS_FALSE, "This trade is linked to your LinkX account: reset your password on LinkX");
         }
     }
 
@@ -212,6 +253,12 @@ function _xForgotPasswordConfirmed()
     {
         $t->Assign('g_invalid_confirm', true);
     }
+    else if( suite_login_required($confirm['domain']) )
+    {
+        // A link sent before the trade was linked: the password is on LinkX now
+        $db->Delete($_REQUEST['id'] ?? '');
+        $t->Assign('g_invalid_confirm', true);
+    }
     else
     {
         $db->Delete($_REQUEST['id'] ?? '');
@@ -228,4 +275,4 @@ function _xForgotPasswordConfirmed()
     $t->Display('trade-stats-forgot-confirmed.tpl');
 }
 
-?>
+?>
