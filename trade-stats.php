@@ -71,6 +71,14 @@ function _xStatsLogout()
 {
     global $t;
 
+    // Logging out takes a POST with the form's token, so a link or another site
+    // cannot log a trade out
+    if( ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !stats_login_token_valid() )
+    {
+        $trade = stats_session_trade();
+        return $trade !== null ? _xStatsRender($trade) : _xStatsLoginShow();
+    }
+
     stats_session_logout();
     $t->Assign('g_logged_out', true);
     _xStatsLoginShow();
@@ -184,6 +192,7 @@ function _xStatsRender($trade)
 
     $t->AssignByRef('g_stats', get_object_vars($stats[0]));
     $t->AssignByRef('g_trade', $trade);
+    $t->Assign('g_login_token', stats_login_token());
     $t->Display('trade-stats.tpl');
 }
 

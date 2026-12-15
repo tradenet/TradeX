@@ -5,7 +5,11 @@
         <td>
           <div class="ta-center">
             <h2>Stats For: {$g_trade.domain}</h2>
-            <a href="trade-stats.php?r=logout" class="fs-9pt">Log Out</a>
+            <form action="trade-stats.php" method="post" style="display: inline;">
+              <input type="hidden" name="r" value="logout" />
+              <input type="hidden" name="login_token" value="{$g_login_token}" />
+              <button type="submit" class="fs-9pt" style="background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer;">Log Out</button>
+            </form>
           </div>
 
           <table class="item-table" cellspacing="0" cellpadding="4" align="center">
