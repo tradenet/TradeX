@@ -1943,11 +1943,12 @@ function get_config_defaults()
     $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
     $path = preg_replace('~/(cp/.*|[^/]*\.php.*)$~', '', (string)($_SERVER['REQUEST_URI'] ?? ''));
     $domain = domain_from_url('http://' . $host);
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 
     $defaults = array();
     $defaults['site_name'] = $domain;
-    $defaults['traffic_url'] = 'http://' . $host . '/index.shtml';
-    $defaults['base_url'] = 'http://' . $host . $path;
+    $defaults['traffic_url'] = $scheme . '://' . $host . '/index.shtml';
+    $defaults['base_url'] = $scheme . '://' . $host . $path;
     $defaults['cookie_domain'] = $domain;
     // An install at the web root has an empty path; the cookie path is then /
     $defaults['cookie_path'] = $path === '' ? '/' : $path;
