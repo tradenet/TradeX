@@ -98,7 +98,7 @@ function tdx_session_write_file($file, $data)
     $dir = dirname($file);
     if( !is_dir($dir) )
     {
-        @mkdir($dir, 0777, true);
+        @mkdir($dir, 0755, true);
     }
 
     if( ($fp = @fopen($file, 'c')) !== false )

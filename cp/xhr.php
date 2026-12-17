@@ -1907,7 +1907,7 @@ function _xEmailTemplatesSave()
 
     if( !is_writable($template) )
     {
-        return JSON::Warning('Template file has incorrect permissions; change to 666 then try again');
+        return JSON::Warning('The template file must be writable by TradeX\'s own user (not by everyone); fix that and try again');
     }
 
     require_once 'compiler.php';
@@ -1953,7 +1953,7 @@ function _xEmailTemplatesReplace()
             $template = file_sanitize($template, 'tpl,css', 'tpl');
             $filename = DIR_TEMPLATES . "/$template";
             $templates[$template] = $filename;
-            $v->Register($filename, VT_FILE_IS_WRITEABLE, "The template file $template has incorrect permissions; change to 666 then try again");
+            $v->Register($filename, VT_FILE_IS_WRITEABLE, "The template file $template must be writable by TradeX's own user (not by everyone); fix that and try again");
         }
     }
 
@@ -2007,7 +2007,7 @@ function _xEmailSignatureSave()
 
     if( !is_writable($greeting_template) || !is_writable($signature_template) )
     {
-        return JSON::Warning('Both the email-global-greeting.tpl and email-global-signature.tpl files must have 666 permissions.  Please change the permissions on these files, and then try saving again.');
+        return JSON::Warning('Both the email-global-greeting.tpl and email-global-signature.tpl files must be writable by TradeX\'s own user (not by everyone).  Please fix that, and then try saving again.');
     }
 
     require_once 'compiler.php';
@@ -2042,7 +2042,7 @@ function _xSiteTemplatesSave()
 
     if( !is_writeable($template) )
     {
-        return JSON::Warning('Template file has incorrect permissions; change to 666 then try again');
+        return JSON::Warning('The template file must be writable by TradeX\'s own user (not by everyone); fix that and try again');
     }
 
     require_once 'compiler.php';
@@ -2083,7 +2083,7 @@ function _xSiteTemplatesReplace()
             $template = file_sanitize($template, 'tpl,css', 'tpl');
             $filename = DIR_TEMPLATES . "/$template";
             $templates[$template] = $filename;
-            $v->Register($filename, VT_FILE_IS_WRITEABLE, "The template file $template has incorrect permissions; change to 666 then try again");
+            $v->Register($filename, VT_FILE_IS_WRITEABLE, "The template file $template must be writable by TradeX's own user (not by everyone); fix that and try again");
         }
     }
 
@@ -2128,7 +2128,7 @@ function _xGroupsSave()
     
 
     $v =& Validator::Get();
-    $v->Register(FILE_GROUPS, VT_FILE_IS_WRITEABLE, 'The ' . FILE_GROUPS . ' file has incorrect permissions; change them to 666');
+    $v->Register(FILE_GROUPS, VT_FILE_IS_WRITEABLE, 'The ' . FILE_GROUPS . ' file must be writable by TradeX\'s own user (not by everyone)');
     $v->Register($_REQUEST['groups'], VT_REGEX_NO_MATCH, 'Group names may not contain commas', '~,~');
 
     if( !$v->Validate() )
@@ -2153,7 +2153,7 @@ function _xCategoriesSave()
     
 
     $v =& Validator::Get();
-    $v->Register(FILE_CATEGORIES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_CATEGORIES . ' file has incorrect permissions; change them to 666');
+    $v->Register(FILE_CATEGORIES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_CATEGORIES . ' file must be writable by TradeX\'s own user (not by everyone)');
     $v->Register($_REQUEST['categories'], VT_REGEX_NO_MATCH, 'Category names may not contain commas', '~,~');
 
     if( !$v->Validate() )
@@ -2182,7 +2182,7 @@ function _xCountriesSave()
     require_once 'geoip-utility.php';
 
     $v =& Validator::Get();
-    $v->Register(FILE_COUNTRIES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_COUNTRIES . ' file has incorrect permissions; change them to 666');
+    $v->Register(FILE_COUNTRIES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_COUNTRIES . ' file must be writable by TradeX\'s own user (not by everyone)');
 
     if( !$v->Validate() )
     {
@@ -2224,13 +2224,13 @@ function _xBlacklistSave()
     
 
     $v =& Validator::Get();
-    $v->Register(FILE_BLACKLIST_DNS, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_DNS . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_BLACKLIST_DOMAIN, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_DOMAIN . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_BLACKLIST_EMAIL, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_EMAIL . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_BLACKLIST_SERVER_IP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_SERVER_IP . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_BLACKLIST_USER_IP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_USER_IP . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_BLACKLIST_CONTENT, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_CONTENT . ' file has incorrect permissions; change them to 666');
-    $v->Register(FILE_BLACKLIST_HEADER, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_HEADER . ' file has incorrect permissions; change them to 666');
+    $v->Register(FILE_BLACKLIST_DNS, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_DNS . ' file must be writable by TradeX\'s own user (not by everyone)');
+    $v->Register(FILE_BLACKLIST_DOMAIN, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_DOMAIN . ' file must be writable by TradeX\'s own user (not by everyone)');
+    $v->Register(FILE_BLACKLIST_EMAIL, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_EMAIL . ' file must be writable by TradeX\'s own user (not by everyone)');
+    $v->Register(FILE_BLACKLIST_SERVER_IP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_SERVER_IP . ' file must be writable by TradeX\'s own user (not by everyone)');
+    $v->Register(FILE_BLACKLIST_USER_IP, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_USER_IP . ' file must be writable by TradeX\'s own user (not by everyone)');
+    $v->Register(FILE_BLACKLIST_CONTENT, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_CONTENT . ' file must be writable by TradeX\'s own user (not by everyone)');
+    $v->Register(FILE_BLACKLIST_HEADER, VT_FILE_IS_WRITEABLE, 'The ' . FILE_BLACKLIST_HEADER . ' file must be writable by TradeX\'s own user (not by everyone)');
 
     if( !$v->Validate() )
     {
@@ -2258,7 +2258,7 @@ function _xSearchEnginesSave()
     
 
     $v =& Validator::Get();
-    $v->Register(FILE_SEARCH_ENGINES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_SEARCH_ENGINES . ' file has incorrect permissions; change them to 666');
+    $v->Register(FILE_SEARCH_ENGINES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_SEARCH_ENGINES . ' file must be writable by TradeX\'s own user (not by everyone)');
     $v->Register(DIR_DATA, VT_FILE_IS_WRITEABLE, 'The ' . DIR_DATA . ' folder must be writable by the web server');
 
     if( !$v->Validate() )
@@ -2287,7 +2287,7 @@ function _xTradeRulesSave()
     
 
     $v =& Validator::Get();
-    $v->Register(FILE_TRADE_RULES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_TRADE_RULES . ' file has incorrect permissions; change them to 666');
+    $v->Register(FILE_TRADE_RULES, VT_FILE_IS_WRITEABLE, 'The ' . FILE_TRADE_RULES . ' file must be writable by TradeX\'s own user (not by everyone)');
 
     if( !$v->Validate() )
     {
@@ -2323,7 +2323,7 @@ function _xChangeLogin()
     $v->Register($_REQUEST['password'], VT_NOT_EMPTY, 'The Password field is required');
     $v->Register(tx_password_verify($_REQUEST['old_password'] ?? null, $password), VT_IS_TRUE, 'The Old Password is invalid');
     $v->Register($_REQUEST['username'] . $_REQUEST['password'], VT_NOT_CONTAINS, 'The | character is not allowed in your username or password', '|');
-    $v->Register(FILE_CP_USER, VT_FILE_IS_WRITEABLE, 'The ' . FILE_CP_USER . ' file has incorrect permissions; change them to 666');
+    $v->Register(FILE_CP_USER, VT_FILE_IS_WRITEABLE, 'The ' . FILE_CP_USER . ' file is not writable; it must be writable by TradeX\'s own user (not by everyone)');
 
     if( !$v->Validate() )
     {
@@ -2331,7 +2331,7 @@ function _xChangeLogin()
                                    JSON_KEY_WARNINGS => $v->GetErrors()));
     }
 
-    file_write(FILE_CP_USER, $_REQUEST['username'] . '|' . tx_password_hash($_REQUEST['password']));
+    file_write(FILE_CP_USER, $_REQUEST['username'] . '|' . tx_password_hash($_REQUEST['password']), 0600);
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Control panel login has been successfully updated',
                         JSON_KEY_DIALOG => _xIncludeCapture('change-login.php')));

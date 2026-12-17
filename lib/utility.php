@@ -2462,7 +2462,7 @@ function trade_reset($trades)
             fwrite($fp, $packed_record, RECORD_SIZE_STATS);
         }
         fclose($fp);
-        @chmod("$dir/$trade", 0666);
+        @chmod("$dir/$trade", 0644);
 
         // Clear log files
         file_write("$dir/$trade-clicks");
@@ -2507,7 +2507,7 @@ function trade_add(&$data, $registered = false)
         fwrite($fp, $packed_record, RECORD_SIZE_STATS);
     }
     fclose($fp);
-    @chmod(DIR_TRADE_STATS . "/{$data['domain']}", 0666);
+    @chmod(DIR_TRADE_STATS . "/{$data['domain']}", 0644);
 
     // Create log files
     file_create(DIR_TRADE_STATS . "/{$data['domain']}-clicks");
@@ -2897,7 +2897,7 @@ function login_failed($scope)
 {
     if( !is_dir(DIR_LOGIN_FAILURES) )
     {
-        @mkdir(DIR_LOGIN_FAILURES, 0777, true);
+        @mkdir(DIR_LOGIN_FAILURES, 0755, true);
     }
 
     $times = login_failures($scope);
@@ -3010,7 +3010,7 @@ function log_append($file, $message, $date = null)
     file_append(DIR_LOGS . '/' . $file, "[" . $date . "] $message\n");
 }
 
-function file_create($filename, $permissions = 0666)
+function file_create($filename, $permissions = 0644)
 {
     if( !file_exists($filename) )
     {
@@ -3018,7 +3018,8 @@ function file_create($filename, $permissions = 0666)
     }
 }
 
-function file_write($filename, $data = STRING_BLANK, $permissions = 0666)
+// Never writable by everyone (these were 0666): TradeX's own user writes its files
+function file_write($filename, $data = STRING_BLANK, $permissions = 0644)
 {
     // Create parent directory if it doesn't exist
     $directory = dirname($filename);
@@ -3041,7 +3042,7 @@ function file_write($filename, $data = STRING_BLANK, $permissions = 0666)
     }
 }
 
-function file_append($filename, $data = STRING_BLANK, $permissions = 0666)
+function file_append($filename, $data = STRING_BLANK, $permissions = 0644)
 {
     $fh = fopen($filename, 'a');
     flock($fh, LOCK_EX);
@@ -3107,7 +3108,7 @@ function file_sanitize($filename, $allowed_extensions = null, $force_extension =
 }
 
 
-function dir_create($directory, $mode = 0777)
+function dir_create($directory, $mode = 0755)
 {
     if( !is_dir($directory) && !file_exists($directory) )
     {

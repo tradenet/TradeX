@@ -35,7 +35,7 @@ chdir(dirname(__DIR__) . '/cp');
 require_once 'includes/functions.php';
 
 $password = get_random_password();
-file_write(FILE_CP_USER, 'administrator|' . tx_password_hash($password));
+file_write(FILE_CP_USER, 'administrator|' . tx_password_hash($password), 0600);
 cp_session_cleanup(true);
 
 foreach( glob(DIR_LOGIN_FAILURES . '/*') ?: array() as $file )

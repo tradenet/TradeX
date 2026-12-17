@@ -89,7 +89,7 @@ function cp_authenticate($session = true)
             // Upgrade a SHA-1 or outdated hash
             if( $rehash && is_writable(FILE_CP_USER) )
             {
-                file_write(FILE_CP_USER, $username . '|' . tx_password_hash($req_password));
+                file_write(FILE_CP_USER, $username . '|' . tx_password_hash($req_password), 0600);
             }
 
             if( $session )
@@ -195,7 +195,8 @@ function cp_session_create($username)
     define('CP_LOGGED_IN_USERNAME', $username);
     $GLOBALS['CP_SESSION_ID'] = $session;
 
-    file_write($filename, "$username|$session|" . time() . "|" . sha1($_SERVER['HTTP_USER_AGENT'] ?? '') . "|{$_SERVER['REMOTE_ADDR']}");
+    // Only TradeX's own user reads the control panel's sessions
+    file_write($filename, "$username|$session|" . time() . "|" . sha1($_SERVER['HTTP_USER_AGENT'] ?? '') . "|{$_SERVER['REMOTE_ADDR']}", 0600);
 
     cp_set_cookie(CP_USERNAME_FIELD . '=' . urlencode($username) . '&' . CP_SESSION_FIELD . '=' . urlencode($session), 0);
 }
