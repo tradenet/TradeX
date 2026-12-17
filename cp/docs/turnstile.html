@@ -1,0 +1,69 @@
+<html>
+<head>
+    <title>TradeX Documentation</title>
+    <link rel="stylesheet" type="text/css" href="style.css" />
+</head>
+
+<body>
+
+  <div class="main-content">
+
+    <div class="header-main">Cloudflare Turnstile</div>
+
+    <div class="toc-link"><a href="index.html">Table of Contents</a></div>
+
+    <span class="header-section">Introduction</span>
+    <div class="section">
+      TradeX protects the trade registration form with <a href="https://developers.cloudflare.com/turnstile/" target="_blank">Cloudflare Turnstile</a>.
+      The visitor's browser solves a check (usually without anything to click), and TradeX asks Cloudflare whether the answer is genuine before it
+      accepts the form. All the suite's apps use the same check (<code>SuiteCaptcha.php</code>).
+      <br /><br />
+      This replaces the image verification codes of older versions: <code>code.php</code>, the fonts and the words file are gone,
+      and so are their settings.
+    </div>
+
+    <span class="header-section">Getting the keys</span>
+    <div class="section">
+      In the <a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank">Cloudflare dashboard</a>,
+      under Turnstile, add a widget. List every hostname the forms are on, for example <code>homoonline.com</code>. Cloudflare refuses an answer solved on a hostname the widget does not list.
+      Copy the Site Key and the Secret Key into Global Settings, "Cloudflare Turnstile".
+      <br /><br />
+      The Site Key goes into the page. The Secret Key never does: after you save it the field stays empty and says
+      "Saved; leave empty to keep it". Leave it empty to keep the saved key, or type a new one to change it.
+    </div>
+
+    <span class="header-section">Turning it on</span>
+    <div class="section">
+      Tick <b>Use Turnstile on registration form</b> (under Registration &amp; Account Settings; action
+      <code>tradex-register</code>). The settings page refuses to save it ticked while either key is missing.
+    </div>
+
+    <span class="header-section">What visitors see</span>
+    <div class="section">
+      A form that asks for the check refuses the submission when the widget was not solved, when the answer is
+      too old or was used before, when it was solved for another form or another hostname, or when Cloudflare cannot be reached. A form that is
+      switched on while a key is missing refuses every submission: it never skips the check.
+      <br /><br />
+      The server must be able to reach <code>challenges.cloudflare.com</code> over HTTPS.
+    </div>
+
+    <span class="header-section">Templates</span>
+    <div class="section">
+      The templates show the widget with Cloudflare's script and a <code>div</code> that holds the Site Key and the form's
+      action name, for example:
+      <pre>&lt;script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer&gt;&lt;/script&gt;
+&lt;div class="cf-turnstile" data-sitekey="{$g_config.turnstile_site_key}" data-action="tradex-register"&gt;&lt;/div&gt;</pre>
+      Keep both inside the form when you edit these templates, with the action name unchanged: a different action is refused.
+    </div>
+
+    <span class="header-section">Testing</span>
+    <div class="section">
+      Cloudflare's test keys work on any hostname: Site Key <code>1x00000000000000000000AA</code> with Secret Key
+      <code>1x0000000000000000000000000000000AA</code> passes every answer, and <code>2x0000000000000000000000000000000AA</code> fails every one.
+      Put the real keys back afterwards.
+    </div>
+
+  </div>
+
+</body>
+</html>

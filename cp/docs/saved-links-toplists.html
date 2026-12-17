@@ -167,7 +167,7 @@
           Example: <code>/home/john/site.com/public_html/toplist.html</code>
           <br />
           The directory must exist and be writable by the web server.  If the file does not yet exist, the
-          directory must be writable.  If it already exists, the file itself must be writable (permissions 644 or 666).
+          directory must be writable.  If it already exists, the file itself must be writable by TradeX's own user.
         </span>
         <br />
 
@@ -271,8 +271,8 @@
       For the build process to write the static HTML file successfully, the following must be true:
 
       <ul>
-        <li>If the output file <b>already exists</b>: the file must be writable by the web server process (permissions <code>644</code> or <code>666</code>).</li>
-        <li>If the output file <b>does not yet exist</b>: the directory that will contain it must exist and be writable (<code>755</code> or <code>777</code>).</li>
+        <li>If the output file <b>already exists</b>: the file must be writable by TradeX's own user (not by everyone: do not use <code>666</code>).</li>
+        <li>If the output file <b>does not yet exist</b>: the directory that will contain it must exist and be writable by TradeX's own user (not <code>777</code>).  On the suite's server, add the path to TradeX's <code>extra</code> column in <code>apps.tsv</code> and run <code>sudo sh ~/suite/out/permissions/tradex.sh</code>.</li>
       </ul>
 
       If a build fails due to a permissions problem, an error will be written to <code>logs/error.log</code>.

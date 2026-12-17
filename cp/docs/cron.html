@@ -21,6 +21,21 @@
 
 
 
+    <span class="header-section">On the Suite Server</span>
+    <div class="section">
+      On the suite's server you do not write these entries yourself: <code>setup.sh crons</code> (NetPanel repository,
+<code>server/INSTALL.md</code>) installs TradeX's crontab for its own user, <code>tradex</code>, and the output goes to
+<code>/var/log/suite-apps/tradex/cron.log</code>.  It runs:
+<ul>
+<li><code>0,15,30,45 * * * *</code> &nbsp; <code>cron.php --build-toplists</code></li>
+<li><code>*/15 * * * *</code> &nbsp; <code>cron.php --build-saved-link-toplists</code></li>
+<li><code>0 3,15 * * *</code> &nbsp; <code>cron.php --grab-thumbs</code> - grab the trades' thumbnails twice a day</li>
+</ul>
+To change the times, change them in <code>render.sh</code>, render again and run <code>setup.sh crons</code>.  The rest of this page
+explains the entries, and is what you need on a server without the suite's tools.
+    </div>
+
+
     <span class="header-section">Crontab Entries</span>
     <div class="section">
       A crontab entry consists of two parts - a time to run, and a command to run.

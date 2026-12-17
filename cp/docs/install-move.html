@@ -12,33 +12,21 @@
 
     <div class="toc-link"><a href="index.html">Table of Contents</a></div>
 
-    <span class="header-section">Overview</span>
+    <span class="header-section">Moving your installation</span>
     <div class="section">
-      Use these instructions when it is necessary to move your TradeX site to a new server, or to a new account on the same server.  These
-      instructions only account for moving your TradeX installation and not any other parts of your site.
+      To move TradeX to a new server, or to a new address on the same server:
+
+    <ol>
+      <li>Copy the folders TradeX writes itself from the old server: <code>data/</code>, <code>logs/</code>, <code>thumbs/</code>
+        and the templates (<code>templates/*.tpl</code>). TradeX keeps its trades and settings in files, not in a database.<br /><br /></li>
+      <li>Install TradeX on the new server as in <a href="installation.html">Installation</a> (the NetPanel repository, <code>server/INSTALL.md</code>),
+      with the new address in <code>apps.tsv</code>.<br /><br /></li>
+      <li>Put the copied folders back in /var/www/homoonline.com/tx and run <code>sudo sh ~/suite/out/permissions/tradex.sh</code>
+        so they get the right owner, then log in and save the Global Settings once.<br /><br /></li>
+      <li>Run <code>wire.php</code> again so the other apps and NetPanel get TradeX's new address, and check the settings
+      that hold addresses: the site URLs, the cookie domain, and the hostnames of the Turnstile widget in Cloudflare.</li>
+    </ol>
     </div>
-
-
-
-    <span class="header-section">Moving Steps</span>
-    <div class="section">
-      Moving your installation to a new server or a new account on the same server can be accomplished using the following steps:
-
-      <ol>
-       <li>Copy the TradeX files from the old server to the new server.  The directory where TradeX is installed on the new server should match
-       the directory name on the old server.<br /><br /></li>
-
-       <li>Set the permissions on all files in the data directory to 666 (this includes all files in all sub-folders)<br /><br /></li>
-
-       <li>Set the permissions on all folders in the data directory to 777 (this includes all folders in all sub-folders)<br /><br /></li>
-
-       <li>Login to the TradeX control panel, access the Global Settings interface and save your settings.</li>
-      </ol>
-
-      Once these have been done, you should be set to go.
-
-    </div>
-
 
   </div>
 

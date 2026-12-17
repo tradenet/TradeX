@@ -1,0 +1,58 @@
+<html>
+<head>
+    <title>TradeX Documentation</title>
+    <link rel="stylesheet" type="text/css" href="style.css" />
+</head>
+
+<body>
+
+  <div class="main-content">
+
+    <div class="header-main">TradeX in the Suite</div>
+
+    <div class="toc-link"><a href="index.html">Table of Contents</a></div>
+
+    <span class="header-section">TradeX in the suite</span>
+    <div class="section">
+      TradeX runs next to LinkX, ToplistX and TGPX on the same site, with NetPanel as the admin panel.
+      TGP pages load the adults-only warning from <code>tx/js/age-gate.js</code>.
+    </div>
+
+    <span class="header-section">Trades made on LinkX</span>
+    <div class="section">
+      LinkX's signup form can open a trade together with the member's LinkX account, with the same
+      password. TradeX's own registration checks run on it, as on its own form, and the trade is linked to the LinkX member.
+    </div>
+
+    <span class="header-section">Logging in through LinkX</span>
+    <div class="section">
+      A linked trade logs in only through LinkX: the member logs in there and opens the trade's
+      stats from the account overview. The trade's own password and "Lost Password" are refused. A stats session lasts an hour,
+      one per trade, and LinkX ends it when the member's password changes there or the member logs out.
+      <br /><br />
+      A trade made before the suite is linked once: the member opens TradeX from LinkX, then logs in with the trade's domain and
+      password, and TradeX links it. LinkX's address and TradeX's key are in <code>lib/suite-login-config.php</code> (not in git); without it every trade
+      logs in with its own password as before.
+    </div>
+
+    <span class="header-section">NetPanel</span>
+    <div class="section">
+      NetPanel, the suite's admin panel, shows TradeX's figures and opens its control panel already logged in, as the
+      <code>administrator</code> account: it asks TradeX's suite API (<code>cp/api.php</code>) for a single-use login link that
+      is valid for 60 seconds. NetPanel can also run some of TradeX's actions: enable the new trades, build the toplists, send the blacklists to the network sites, and list the network sites. They run TradeX's own control panel or cron
+      code, with its usual checks and e-mails.
+      <br /><br />
+      The API answers only signed requests, with the keys in <code>lib/suite-keys.php</code> (not in git; <code>wire.php</code> writes them),
+      and only from in-house addresses, like the rest of the control panel.
+    </div>
+
+    <span class="header-section">Turnstile</span>
+    <div class="section">
+      The public forms use the suite's shared Cloudflare Turnstile check; see
+      <a href="turnstile.html">Cloudflare Turnstile</a>.
+    </div>
+
+  </div>
+
+</body>
+</html>

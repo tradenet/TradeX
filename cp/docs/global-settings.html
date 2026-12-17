@@ -68,19 +68,20 @@
 
 
 
-    <span class="header-section">CAPTCHA Settings</span>
+    <span class="header-section">Cloudflare Turnstile</span>
     <div class="section">
-      TradeX supports the use of verification codes displayed as images, otherwise known as a CAPTCHA.  Use these settings to configure the
-      strings that will appear on the CAPTCHA images on the trade account registration form.
+      The registration form can ask visitors to pass a Cloudflare Turnstile check; see <a href="turnstile.html">Cloudflare Turnstile</a>.
+      The image codes of older versions (string length, words file) are gone.
 
       <ul>
-      <b>String Length -</b> <span>The minimum and maximum number of characters to use for CAPTCHA codes.  Note that this does not
-                             apply if you are using the words file for CAPTCHA codes.</span><br />
+      <b>Site Key -</b> <span>The Turnstile widget's Site Key from the Cloudflare dashboard.  It is shown in the registration page.</span><br />
 
-      <b>Use Words -</b> <span>Use the assets/captcha-words.txt file as the source for values displayed as CAPTCHA codes.</span><br />
+      <b>Secret Key -</b> <span>The widget's Secret Key.  It is never shown again after saving: leave the field empty to keep the saved key.</span><br />
       </ul>
-    </div>
 
+      Switch the check on with <b>Use Turnstile on registration form</b>, under Registration &amp; Account Settings.  The form refuses
+      every registration until both keys are entered, and the settings are not saved while it is ticked and a key is missing.
+    </div>
 
 
     <span class="header-section">Thumbnail Grabber Settings</span>
@@ -139,7 +140,7 @@
     <div class="section">
       <ul>
         <b>Accepting new -</b> <span>Check this to allow new trades to signup through the end-user registration form</span><br />
-        <b>Use CAPTCHA -</b> <span>Check this to require that users enter a CAPTCHA verification code on the registration form</span><br />
+        <b>Use Turnstile on registration form -</b> <span>Check this to ask for the <a href="turnstile.html">Cloudflare Turnstile</a> check on the registration form</span><br />
         <b>Allow login -</b> <span>Check this to allow your traders to login and view their stats</span><br />
         <b>Site Name Length -</b> <span>Enter the minimum and maximum allowed site name length</span><br />
         <b>Site Description Length -</b> <span>Enter the minimum and maximum allowed site description length</span><br />
