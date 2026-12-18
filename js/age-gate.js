@@ -11,6 +11,10 @@
  * Optional attributes on that script tag (data-*), all with English defaults:
  *   data-title, data-body, data-enter, data-leave   the texts
  *   data-leave-url     where "Leave" goes (default https://www.google.com/)
+ *   data-notice, data-policy   the cookie line under the buttons and its link text
+ *   data-policy-url    the terms and privacy page that line links to (default
+ *                      /privacy.html on this site; http(s) or a path). The warning
+ *                      is never shown on that page itself, so it can be read first
  *   data-days          how long the answer is remembered (default 30)
  *   data-cookie-domain "auto" (default): the parent domain, so one answer covers
  *                      every app on its subdomains (links.example.com and
@@ -23,6 +27,7 @@
  *   <div id="suite-age-texts" hidden>
  *     <span data-text="title">...</span> <span data-text="body">...</span>
  *     <span data-text="enter">...</span> <span data-text="leave">...</span>
+ *     <span data-text="notice">...</span> <span data-text="policy">...</span>
  *   </div>
  *
  * Order: the page's #suite-age-texts, then the script tag's data-*, then English.
@@ -57,6 +62,17 @@
 
     if (confirmed()) {
         return;
+    }
+
+    // The terms and privacy page: http(s) or a path on this site, nothing else
+    var policyUrl = data.policyUrl || '';
+    if (!/^(https?:\/\/|\/(?!\/))/i.test(policyUrl)) {
+        policyUrl = '/privacy.html';
+    }
+    var policyLink = document.createElement('a');
+    policyLink.href = policyUrl;
+    if (policyLink.host === location.host && policyLink.pathname === location.pathname) {
+        return;   // the visitor must be able to read it before answering
     }
 
     // Hide the page until the warning is on screen, so nothing shows first
@@ -155,8 +171,18 @@
 
         box.appendChild(title);
         box.appendChild(body);
+        var notice = document.createElement('div');
+        notice.id = 'suite-age-notice';
+        notice.style.cssText = 'font-size:12px;line-height:1.5;color:#999;margin-top:18px;';
+        notice.appendChild(document.createTextNode(text('notice',
+            'By entering you accept our terms and the cookies that remember your answer and count clicks.') + ' '));
+        policyLink.textContent = text('policy', 'Terms & Privacy');
+        policyLink.style.cssText = 'color:#ccc;text-decoration:underline;';
+        notice.appendChild(policyLink);
+
         box.appendChild(enter);
         box.appendChild(leave);
+        box.appendChild(notice);
         gate.appendChild(box);
         document.body.appendChild(gate);
         root.className += ' suite-age-open';
