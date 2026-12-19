@@ -456,7 +456,7 @@
 
                 <div class="field">
                   <label></label>
-                  <span><?php echo form_checkbox('flag_signed_urls', 'Only redirect to content URLs (out.php?u=) in links made by TradeX (signed with the passphrase), or by TGPX with its link key (lib/suite-link-keys.php)', isset($C['flag_signed_urls']) ? $C['flag_signed_urls'] : false); ?></span>
+                  <span><?php echo form_checkbox('flag_signed_urls', 'Only redirect to content URLs (out.php?u=) in links made by TradeX (signed with the passphrase), or by TGPX or LinkX with their link keys (lib/suite-link-keys.php)', isset($C['flag_signed_urls']) ? $C['flag_signed_urls'] : false); ?></span>
                 </div>
 
                 <div class="field">
