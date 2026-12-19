@@ -1552,9 +1552,9 @@ function _xSkimSchemesAdd()
 
     require_once 'textdb.php';
 
-    $db = new SkimSchemesDynamicDB();
-    $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . $_REQUEST['scheme'];
-    $db->Add($db->Defaults());
+    $rules = new SkimSchemesDynamicDB();
+    $rules->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . $_REQUEST['scheme'];
+    $rules->Add($rules->Defaults());
 
     // out.php reads 50 values; the base file holds the 7 clicks and 3 cycle values
     apply_skim_scheme($_REQUEST['scheme']);
