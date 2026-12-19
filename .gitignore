@@ -11,3 +11,6 @@ data/tracker-config.php.*.tmp
 
 # Shared member login: LinkX address and key; template lib/suite-login-config.example.php
 /lib/suite-login-config.php
+
+# Link keys of other suite apps (TGPX gallery links); template lib/suite-link-keys.example.php
+/lib/suite-link-keys.php

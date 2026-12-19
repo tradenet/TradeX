@@ -89,13 +89,12 @@ if( isset($_GET['u']) && !is_string($_GET['u']) )
 }
 
 // When enabled, only content URLs from links TradeX made (signed with the
-// passphrase in us=) are followed; others fall back to the normal
-// destination, so out.php cannot be used to redirect to any site
+// passphrase in us=), or a suite app made with a link key (TGPX's gallery
+// links; lib/suite-link-keys.php), are followed; others fall back to the
+// normal destination, so out.php cannot be used to redirect to any site
 if( isset($_GET['u']) && !empty($C['flag_signed_urls']) )
 {
-    $expected = tdx_url_signature($_GET['u'], $C['keyphrase'] ?? null);
-
-    if( $expected === '' || !is_string($_GET['us'] ?? null) || !hash_equals($expected, $_GET['us']) )
+    if( !tdx_url_signed($_GET['u'], $_GET['us'] ?? null, $C['keyphrase'] ?? null) )
     {
         unset($_GET['u']);
     }

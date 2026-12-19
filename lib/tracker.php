@@ -182,6 +182,43 @@ function tdx_url_signature($u, $key)
     return (is_string($u) && tdx_key_ok($key)) ? substr(hash_hmac('sha256', 'out-u|' . $u, $key), 0, 32) : '';
 }
 
+// Is us= a signature of u= made by TradeX (the passphrase) or by another suite
+// app with a link key (lib/suite-link-keys.php, written by NetPanel's wire.php:
+// TGPX signs its gallery links on pages whose domain this TradeX serves)?
+function tdx_url_signed($u, $us, $keyphrase)
+{
+    if( !is_string($u) || !is_string($us) || $us === '' )
+    {
+        return false;
+    }
+
+    $keys = array($keyphrase);
+    $file = __DIR__ . '/suite-link-keys.php';
+    if( is_file($file) )
+    {
+        $more = include $file;
+        if( is_array($more) )
+        {
+            foreach( $more as $key )
+            {
+                $keys[] = $key;
+            }
+        }
+    }
+
+    foreach( $keys as $key )
+    {
+        // tdx_key_ok inside: an empty, short or default key signs nothing
+        $expected = tdx_url_signature($u, $key);
+        if( $expected !== '' && hash_equals($expected, $us) )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // The u= parameter for an out.php link, followed by its us= signature
 function tdx_url_param($url, $encoding, $key)
 {
