@@ -1,6 +1,8 @@
 <table cellspacing="0" cellpadding="5" border="0">
 {assign var=$base_url_https code=str_replace('http://','https://',$g_config.base_url)}
-{foreach var=$trade from=$g_trades counter=$counter}
+{* Up to 36 places: places with no trade yet show 'Add Your Site' (TradeX passes only the trades it has) *}
+{assign var=$slots code=array_pad(array_values((array)$g_trades),36,array())}
+{foreach var=$trade from=$slots counter=$counter}
   {if $counter % 6 == 1}<tr>{/if}
     <td align="center" valign="top">
     {if !empty($trade)}
