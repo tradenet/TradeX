@@ -834,6 +834,35 @@ function update_dynamic_skim_schemes($stats, $now)
     }
 }
 
+// The skim values a scheme's form may hold: empty, or a whole percentage 0-100
+// (out.php reads them as % to content). Returns the first bad field, or null.
+function skim_scheme_bad_field($data)
+{
+    foreach( array('click_1', 'click_2', 'click_3', 'click_4', 'click_5', 'click_6', 'click_7', 'cycle_1', 'cycle_2', 'cycle_3') as $field )
+    {
+        $value = trim((string)($data[$field] ?? ''));
+        if( $value !== '' && (!ctype_digit($value) || (int)$value > 100) )
+        {
+            return $field;
+        }
+    }
+
+    return null;
+}
+
+// Write the scheme out.php reads (data/skim_schemes/NAME: 50 values) from its
+// base settings, as the stats update does when no dynamic rule matches
+function write_skim_scheme($name)
+{
+    $settings = explode('|', trim((string)@file_get_contents(DIR_SKIM_SCHEMES_BASE . '/' . $name)));
+    array_pop($settings);   // the dynamic flag
+
+    if( count(array_diff(array_slice($settings, 7), array(''))) > 0 )
+    {
+        file_write(DIR_SKIM_SCHEMES . '/' . $name, prep_skim_scheme($settings));
+    }
+}
+
 function prep_skim_scheme($scheme)
 {
     if( !is_array($scheme) )

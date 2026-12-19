@@ -35,7 +35,7 @@
           </td>
           <td class="ta-center">
             <div class="p-relative">
-              <?php echo form_checkbox("scheme[{$item['scheme']}][dynamic]", '', $item['dynamic']); ?>
+              <?php echo form_checkbox("scheme[{$item['scheme']}][dynamic]", '', $item['dynamic'] ?? ''); ?>
 
 
               <a href="_xSkimSchemesDynamicEditShow" data="&scheme=<?php echo $item['scheme']; ?>" class="dialog" style="position: absolute; top: -5px; margin-left: 6px;">

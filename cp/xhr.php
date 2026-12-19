@@ -1537,6 +1537,11 @@ function _xSkimSchemesAdd()
 
     $v->Register($_REQUEST['cycle_1'], VT_NOT_EMPTY, 'The first cycle value must be filled in');
 
+    if( ($bad = skim_scheme_bad_field($_REQUEST)) !== null )
+    {
+        $v->SetError("Each click and cycle value must be empty or a whole number from 0 to 100 (% to content); $bad is not");
+    }
+
     if( !$v->Validate() )
     {
         return JSON::Warning(array(JSON_KEY_MESSAGE => 'Skim scheme could not be added; please fix the following items',
@@ -1551,10 +1556,11 @@ function _xSkimSchemesAdd()
     $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . $_REQUEST['scheme'];
     $db->Add($db->Defaults());
 
-    file_write(DIR_SKIM_SCHEMES . '/' .  $_REQUEST['scheme'], file_get_contents(DIR_SKIM_SCHEMES_BASE . '/' . $_REQUEST['scheme']));
+    // out.php reads 50 values; the base file holds the 7 clicks and 3 cycle values
+    write_skim_scheme($_REQUEST['scheme']);
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Skim scheme has been successfully added',
-                        JSON_KEY_ROW => _xIncludeCapture('skim-schemes-tr.php', $_REQUEST),
+                        JSON_KEY_ROW => _xIncludeCapture('skim-schemes-tr.php', $db->Retrieve($_REQUEST['scheme'])),
                         JSON_KEY_ITEM_TYPE => 'skim-schemes',
                         JSON_KEY_DIALOG => _xIncludeCapture('skim-schemes-add.php')));
 }
@@ -1566,11 +1572,22 @@ function _xSkimSchemesSave()
     require_once 'dirdb.php';
 
     $db = new SkimSchemeBaseDB();
-    foreach( (array)($_REQUEST['scheme'] ?? array()) as $scheme => $settings)
+    $schemes = (array)($_REQUEST['scheme'] ?? array());
+
+    foreach( $schemes as $scheme => $settings )
+    {
+        if( is_array($settings) && ($bad = skim_scheme_bad_field($settings)) !== null )
+        {
+            return JSON::Warning(array(JSON_KEY_MESSAGE => "Nothing saved: skim scheme $scheme, $bad must be empty or a whole number from 0 to 100 (% to content)"));
+        }
+    }
+
+    foreach( $schemes as $scheme => $settings )
     {
         if( DirDB::ValidId($scheme) && is_array($settings) && !string_is_empty($settings['cycle_1'] ?? '') )
         {
             $db->Update($scheme, $settings);
+            write_skim_scheme($scheme);
         }
     }
 

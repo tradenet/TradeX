@@ -675,7 +675,13 @@ function skim_from_scheme($scheme_name, $click)
     if( file_exists("data/skim_schemes/$scheme_name") )
     {
         $scheme = explode('|', file_get_contents("data/skim_schemes/$scheme_name"));
-        return $scheme[$click % 50];
+        $value = trim($scheme[$click % 50] ?? '');
+
+        // A value that is missing or not a percentage counts as the default
+        if( ctype_digit($value) )
+        {
+            return (int)$value;
+        }
     }
 
     // Return default skim
