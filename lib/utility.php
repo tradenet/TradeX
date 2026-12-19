@@ -2811,6 +2811,43 @@ function mogrify_options_ok($options)
 // extensions (never .php or dot-files), and never inside TradeX's own
 // private directories. (No define() here: top-level code below the stray
 // block near line 1800 never runs.)
+// What would stop a toplist from building, as messages for its Add/Edit form:
+// the Input File (Source: File) must be a file TradeX can read, and the Output
+// File's folder must exist and TradeX must be able to write the file. Paths are
+// checked as the builds use them (relative ones from cp/, so use full paths).
+function toplist_path_problems($source, $infile, $outfile)
+{
+    $problems = array();
+
+    if( $source == TOPLIST_SOURCE_FILE && is_string($infile) && $infile !== '' && !is_dir($infile) )
+    {
+        if( !is_file($infile) )
+        {
+            $problems[] = "Input File $infile does not exist" . ($infile[0] !== '/' ? ' (a full path starts with /)' : '');
+        }
+        else if( !is_readable($infile) )
+        {
+            $problems[] = "Input File $infile cannot be read by TradeX";
+        }
+    }
+
+    if( is_string($outfile) && $outfile !== '' && !is_dir($outfile) )
+    {
+        $directory = dirname($outfile);
+
+        if( !is_dir($directory) )
+        {
+            $problems[] = "The Output File's folder $directory does not exist" . ($outfile[0] !== '/' ? ' (a full path starts with /)' : '');
+        }
+        else if( is_file($outfile) ? !is_writable($outfile) : !is_writable($directory) )
+        {
+            $problems[] = "Output File $outfile cannot be written by TradeX";
+        }
+    }
+
+    return $problems;
+}
+
 function toplist_outfile_ok($path)
 {
     if( !is_string($path) || $path === '' || strpos($path, "\0") !== false )

@@ -1749,6 +1749,11 @@ function _xToplistsAdd()
     }
 
 
+    foreach( toplist_path_problems($_REQUEST['source'] ?? null, $_REQUEST['infile'] ?? null, $_REQUEST['outfile'] ?? null) as $problem )
+    {
+        $v->SetError($problem);
+    }
+
     if( !$v->Validate() )
     {
         return JSON::Warning(array(JSON_KEY_MESSAGE => 'Toplist could not be added; please fix the following items',
@@ -1808,6 +1813,11 @@ function _xToplistsEdit()
         $v->Register($_REQUEST['template'], VT_NOT_EMPTY, 'The Template field is required');
     }
 
+
+    foreach( toplist_path_problems($_REQUEST['source'] ?? null, $_REQUEST['infile'] ?? null, $_REQUEST['outfile'] ?? null) as $problem )
+    {
+        $v->SetError($problem);
+    }
 
     if( !$v->Validate() )
     {
