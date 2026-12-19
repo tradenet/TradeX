@@ -1557,7 +1557,7 @@ function _xSkimSchemesAdd()
     $db->Add($db->Defaults());
 
     // out.php reads 50 values; the base file holds the 7 clicks and 3 cycle values
-    write_skim_scheme($_REQUEST['scheme']);
+    apply_skim_scheme($_REQUEST['scheme']);
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Skim scheme has been successfully added',
                         JSON_KEY_ROW => _xIncludeCapture('skim-schemes-tr.php', $db->Retrieve($_REQUEST['scheme'])),
@@ -1587,7 +1587,7 @@ function _xSkimSchemesSave()
         if( DirDB::ValidId($scheme) && is_array($settings) && !string_is_empty($settings['cycle_1'] ?? '') )
         {
             $db->Update($scheme, $settings);
-            write_skim_scheme($scheme);
+            apply_skim_scheme($scheme);
         }
     }
 
@@ -1664,26 +1664,60 @@ function _xSkimSchemesDynamicEdit()
     $db = new SkimSchemesDynamicDB();
     $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . $_REQUEST['scheme'];
 
-    $db->Clear();
-
-    for( $i = 0; $i < count($_REQUEST['rule']); $i++ )
+    // Each rule from the dialog's lists (one entry per rule); check them all before
+    // saving any. A rule with no click or cycle value is left out.
+    $rules = array();
+    $count = count((array)($_REQUEST['rule'] ?? array()));
+    for( $i = 0; $i < $count; $i++ )
     {
         $data = array();
-        foreach( $_REQUEST as $field => $value )
+        foreach( $db->fields as $field )
         {
-            if( is_array($value) )
+            $list = $_REQUEST[$field] ?? null;
+            $data[$field] = is_array($list) && isset($list[$i]) && is_string($list[$i]) ? trim($list[$i]) : '';
+        }
+
+        $values = array_slice($data, 6, 10);
+        if( count(array_diff($values, array(''))) == 0 )
+        {
+            continue;
+        }
+
+        $n = $i + 1;
+        if( ($bad = skim_scheme_bad_field($data)) !== null )
+        {
+            return JSON::Warning(array(JSON_KEY_MESSAGE => "Nothing saved: rule #$n, $bad must be empty or a whole number from 0 to 100 (% to content)"));
+        }
+
+        foreach( array('start_day' => 8, 'end_day' => 8, 'start_hour' => 23, 'end_hour' => 23, 'start_minute' => 59, 'end_minute' => 59) as $field => $max )
+        {
+            if( !ctype_digit($data[$field]) || (int)$data[$field] > $max )
             {
-                $data[$field] = $value[$i];
+                return JSON::Warning(array(JSON_KEY_MESSAGE => "Nothing saved: rule #$n has no valid $field"));
             }
         }
 
-        if( string_is_empty($data['cycle_1']) )
+        if( $data['start_day'] < 7 && $data['end_day'] > 6 )
+        {
+            return JSON::Warning(array(JSON_KEY_MESSAGE => "Nothing saved: rule #$n starts on a single day, so it must end on one (Sunday to Saturday)"));
+        }
+
+        if( $data['cycle_1'] === '' )
         {
             $data['cycle_1'] = 70;
         }
 
+        $rules[] = $data;
+    }
+
+    $db->Clear();
+    foreach( $rules as $data )
+    {
         $db->Add($data);
     }
+
+    // A rule that covers the current time takes effect now, not at the next stats update
+    apply_skim_scheme($_REQUEST['scheme']);
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Dynamic skim scheme settings have been saved',
                         JSON_KEY_DIALOG => _xIncludeCapture('skim-schemes-dynamic.php', $_REQUEST)));

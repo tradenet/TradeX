@@ -781,56 +781,70 @@ function generate_outlists($stats)
 
 function update_dynamic_skim_schemes($stats, $now)
 {
-    list($c_day, $c_time) = explode('|', date('w|Gi', $now));
-
     foreach( dir_read_files(DIR_SKIM_SCHEMES_BASE) as $file )
     {
-        $rule_match = false;
-        $settings = explode('|', trim(file_get_contents(DIR_SKIM_SCHEMES_BASE . '/' . $file)));
-        $dynamic = array_pop($settings);
+        apply_skim_scheme($file, $now);
+    }
+}
 
-        // This has a dynamic skim scheme
-        if( $dynamic )
+// Does a dynamic rule (start_day|start_hour|start_minute|end_day|end_hour|end_minute|
+// 7 clicks|3 cycles) cover $now? Days 0-6 are Sunday-Saturday: the rule runs from its
+// start day and time to its end day and time, wrapping past Saturday. 7 (Weekdays) and
+// 8 (Weekends): from the start time to the end time on those days (end day unused).
+function skim_rule_matches($rule, $now)
+{
+    if( count($rule) < 6 || !ctype_digit((string)$rule[0]) )
+    {
+        return false;
+    }
+
+    list($c_day, $c_hour, $c_minute) = explode('|', date('w|G|i', $now));
+    $current = (int)$c_hour * 60 + (int)$c_minute;
+    $start = (int)$rule[1] * 60 + (int)$rule[2];
+    $end = (int)$rule[4] * 60 + (int)$rule[5];
+    $s_day = (int)$rule[0];
+
+    if( $s_day == 7 || $s_day == 8 )
+    {
+        $weekend = ($c_day == 0 || $c_day == 6);
+        return ($s_day == 8) == $weekend && skim_scheme_chktime($start, $end, $current);
+    }
+
+    if( !ctype_digit((string)$rule[3]) || (int)$rule[3] > 6 )
+    {
+        return false;
+    }
+
+    return skim_scheme_chktime($s_day * 1440 + $start, (int)$rule[3] * 1440 + $end, (int)$c_day * 1440 + $current);
+}
+
+// Write the scheme out.php reads (data/skim_schemes/NAME: 50 values): the first of
+// its dynamic rules that covers $now when it is dynamic, otherwise its base settings.
+// Run by the stats update for every scheme, and by the control panel on a save.
+function apply_skim_scheme($name, $now = null)
+{
+    $now = $now ?? time();
+    $settings = explode('|', trim((string)@file_get_contents(DIR_SKIM_SCHEMES_BASE . '/' . $name)));
+    $dynamic = array_pop($settings);
+    $values = $settings;
+
+    if( $dynamic && is_file(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $name) )
+    {
+        foreach( file(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $name, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line )
         {
-            $fp = fopen(DIR_SKIM_SCHEMES_DYNAMIC . '/' . $file, 'r');
-            while( !feof($fp) )
+            $rule = explode('|', trim($line));
+            if( skim_rule_matches($rule, $now) )
             {
-                $line = trim(fgets($fp));
-
-                if( empty($line) )
-                {
-                    continue;
-                }
-
-                list($s_day, $s_hour, $s_minute, $e_day, $e_hour, $e_minute, $scheme) = explode('|', $line, 7);
-                $s_time = $s_hour . $s_minute;
-                $e_time = $e_hour . $e_minute;
-
-                // Weekdays and weekends
-                if( (/* weekdays */ ($s_day == 7 && ($c_day > 0 || $c_day < 6)) || /* weekends */ ($s_day == 8 && ($c_day == 0 || $c_day == 6))) && skim_scheme_chktime($s_time, $e_time, $c_time) )
-                {
-                    $rule_match = true;
-                }
-
-                // All Others
-                else if( skim_scheme_chktime($s_day, $e_day, $c_day) && skim_scheme_chktime($s_time, $e_time, $c_time) )
-                {
-                    $rule_match = true;
-                }
-
-                if( $rule_match )
-                {
-                    file_write(DIR_SKIM_SCHEMES . '/' . $file, prep_skim_scheme($scheme));
-                    break;
-                }
+                $values = array_slice($rule, 6, 10);
+                break;
             }
-            fclose($fp);
         }
+    }
 
-        if( !$rule_match )
-        {
-            file_write(DIR_SKIM_SCHEMES . '/' . $file, prep_skim_scheme($settings));
-        }
+    // No cycle value: nothing to fill the 50 clicks with (out.php then uses the default)
+    if( count(array_diff(array_slice($values, 7, 3), array(''))) > 0 )
+    {
+        file_write(DIR_SKIM_SCHEMES . '/' . $name, prep_skim_scheme(array_slice($values, 0, 10)));
     }
 }
 
@@ -848,19 +862,6 @@ function skim_scheme_bad_field($data)
     }
 
     return null;
-}
-
-// Write the scheme out.php reads (data/skim_schemes/NAME: 50 values) from its
-// base settings, as the stats update does when no dynamic rule matches
-function write_skim_scheme($name)
-{
-    $settings = explode('|', trim((string)@file_get_contents(DIR_SKIM_SCHEMES_BASE . '/' . $name)));
-    array_pop($settings);   // the dynamic flag
-
-    if( count(array_diff(array_slice($settings, 7), array(''))) > 0 )
-    {
-        file_write(DIR_SKIM_SCHEMES . '/' . $name, prep_skim_scheme($settings));
-    }
 }
 
 function prep_skim_scheme($scheme)

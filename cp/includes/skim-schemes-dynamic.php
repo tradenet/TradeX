@@ -16,7 +16,14 @@
               $db = new SkimSchemesDynamicDB();
               $db->db_file = DIR_SKIM_SCHEMES_DYNAMIC . '/' . (isset($item['scheme']) && DirDB::ValidId($item['scheme']) ? $item['scheme'] : 'default');
 
-              foreach( $db->RetrieveAll() as $index => $scheme ):
+              // At least one (blank) rule: Add Rule copies the first one
+              $rules = $db->RetrieveAll();
+              if( count($rules) == 0 )
+              {
+                  $rules = array(array());
+              }
+
+              foreach( $rules as $index => $scheme ):
               ?>
               <fieldset class="p-relative" style="background-color: #fff;">
                 <legend>Rule #<span class="rule-number"><?php echo $index + 1; ?></span> </legend>
@@ -43,7 +50,7 @@
                       <tr>
                       <?php for( $i = 1; $i <= 7; $i++ ): ?>
                         <td class="ta-center"<?php echo ($i == 1 ? ' style="padding-left: 0px;"' : ''); ?>>
-                          <input type="text" name="click[<?php echo $i; ?>][]" value="<?php echo isset($scheme['click_' . $i]) ? $scheme['click_' . $i] : ''; ?>" size="3"/>
+                          <input type="text" name="click_<?php echo $i; ?>[]" value="<?php echo isset($scheme['click_' . $i]) ? $scheme['click_' . $i] : ''; ?>" size="3"/>
                         </td>
                       <?php endfor; ?>
                         <td>
