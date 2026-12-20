@@ -157,14 +157,14 @@ if( isset($_SERVER['HTTP_REFERER']) && !empty($_SERVER['HTTP_REFERER']) )
 
                     if( $engine_parameters[$i][0] == '@' )
                     {
-                        if( preg_match('~' . substr($engine_parameters[$i], 1) . '~i', $parsed['path'], $matches) )
+                        if( preg_match('~' . substr($engine_parameters[$i], 1) . '~i', $parsed['path'] ?? '', $matches) )
                         {
                             $session['st'] = substr(tdx_log_field(stripslashes($matches[1])), 0, 255);
                         }
                     }
                     else
                     {
-                        parse_str($parsed['query'], $query);
+                        parse_str($parsed['query'] ?? '', $query);
                         $tdx_term = isset($query[$engine_parameters[$i]]) ? $query[$engine_parameters[$i]] : '';
                         $session['st'] = is_string($tdx_term) ? substr(tdx_log_field(stripslashes($tdx_term)), 0, 255) : null;
                     }
