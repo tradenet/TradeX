@@ -529,7 +529,13 @@ if( !preg_match('~^https?://~i', $redirect_url) )
 
 // Clear any output buffer and send clean redirect
 @ob_end_clean();
-header("Location: " . $redirect_url, true, 301);
+// A temporary redirect that browsers must not store: each click has to reach
+// out.php to be counted and skimmed (a cached 301 kept sending the same link
+// to wherever the first click went)
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+header("Location: " . $redirect_url, true, 302);
 exit();
 //fclose($fp);
 
