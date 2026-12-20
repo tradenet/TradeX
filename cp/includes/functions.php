@@ -439,7 +439,7 @@ function write_tracker_config()
         return false;
     }
 
-    @chmod(TDX_CONFIG_FILE, 0644);
+    @chmod(TDX_CONFIG_FILE, 0640);   // it holds the signing keyphrase: TradeX's own user only
 
     if( function_exists('opcache_invalidate') )
     {
