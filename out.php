@@ -276,9 +276,15 @@ else if( $to_trade )
 {
     $send_to_trade = select_trade($trade);
 
+    // No trade to send to (none set up, or all satisfied): a click on a
+    // content link goes to that content, which is what the surfer clicked;
+    // only a click without one goes to the trades satisfied URL
     if( empty($send_to_trade) )
     {
-        $_GET['u'] = $C['trades_satisfied_url'];
+        if( !isset($_GET['u']) || !is_string($_GET['u']) || $_GET['u'] === '' )
+        {
+            $_GET['u'] = $C['trades_satisfied_url'];
+        }
         $to_trade = false;
     }
 }
