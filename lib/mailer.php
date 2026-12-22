@@ -58,7 +58,7 @@ class Mailer extends PHPMailer
                 $this->SMTPSecure = $C['flag_smtp_ssl'] ? MAILER_OPTION_SSL : '';
 
                 $this->Username = $C['smtp_username'];
-                $this->Password = $C['smtp_password'];
+                $this->Password = smtp_password($C['smtp_password']);
 
                 if( !string_is_empty($this->Username) )
                 {

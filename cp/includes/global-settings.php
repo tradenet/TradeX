@@ -130,8 +130,17 @@
 
                 <div class="field" style="display: none;">
                   <label>SMTP Password:</label>
-                  <span><input type="password" class="mailer-field mailer-smtp" size="50" value="<?php echo h(isset($C['smtp_password']) ? $C['smtp_password'] : ''); ?>" name="smtp_password"/></span>
+                  <span><input type="password" class="mailer-field mailer-smtp" size="50" value="" name="smtp_password" autocomplete="new-password" placeholder="<?php echo string_is_empty($C['smtp_password'] ?? '') ? 'Not set' : 'Saved; leave empty to keep it'; ?>"/></span>
                 </div>
+
+                <?php if( !string_is_empty($C['smtp_password'] ?? '') ): ?>
+                <div class="field" style="display: none;">
+                  <label></label>
+                  <span>
+                    <?php echo form_checkbox('smtp_password_remove', 'Remove the saved password', 0, 'class="mailer-field mailer-smtp"'); ?>
+                  </span>
+                </div>
+                <?php endif; ?>
 
               </fieldset>
 

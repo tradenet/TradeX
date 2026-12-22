@@ -2755,6 +2755,87 @@ function string_format_comma_separated($string)
     return join(',', $items);
 }
 
+// The SMTP password is stored encrypted in lib/config.php.  The key is kept
+// apart from it, in data/.smtp_key (made on first use, readable by TradeX only).
+function smtp_key($create)
+{
+    $file = DIR_DATA . '/.smtp_key';
+
+    if( !file_exists($file) )
+    {
+        if( !$create )
+        {
+            return false;
+        }
+
+        $old_umask = umask(0077);
+        $written = @file_put_contents($file, bin2hex(random_bytes(32)), LOCK_EX);
+        umask($old_umask);
+
+        if( $written === false )
+        {
+            return false;
+        }
+        @chmod($file, 0600);
+    }
+
+    $key = @file_get_contents($file);
+    if( $key === false || !preg_match('~^[0-9a-f]{64}$~', trim($key)) )
+    {
+        return false;
+    }
+
+    return hex2bin(trim($key));
+}
+
+// Returns the stored form of a password, or false if the key could not be made
+function smtp_encrypt($plain)
+{
+    $plain = (string)$plain;
+    if( $plain === '' )
+    {
+        return '';
+    }
+
+    if( ($key = smtp_key(true)) === false )
+    {
+        return false;
+    }
+
+    $iv = random_bytes(12);
+    $tag = '';
+    $encrypted = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+
+    return $encrypted === false ? false : 'gcm:' . base64_encode($iv . $tag . $encrypted);
+}
+
+function smtp_decrypt($stored)
+{
+    $stored = (string)$stored;
+    if( strpos($stored, 'gcm:') !== 0 || ($key = smtp_key(false)) === false )
+    {
+        return '';
+    }
+
+    $data = base64_decode(substr($stored, 4), true);
+    if( $data === false || strlen($data) < 29 )
+    {
+        return '';
+    }
+
+    $plain = openssl_decrypt(substr($data, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($data, 0, 12), substr($data, 12, 16));
+
+    return $plain === false ? '' : $plain;
+}
+
+// The password to log in with: a stored value from before encryption is plain text
+function smtp_password($stored)
+{
+    $stored = (string)$stored;
+
+    return strpos($stored, 'gcm:') === 0 ? smtp_decrypt($stored) : $stored;
+}
+
 function string_is_empty($string)
 {
     if( is_array($string) || is_object($string) )

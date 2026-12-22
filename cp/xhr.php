@@ -1501,12 +1501,35 @@ function _xGlobalSettingsSave()
     $v->Register(string_is_empty($_REQUEST['magick_mogrify_path'] ?? '') || mogrify_path_ok($_REQUEST['magick_mogrify_path']), VT_IS_TRUE, 'The mogrify path must be an absolute path ending in /mogrify, or in /magick followed by " mogrify"');
     $v->Register(mogrify_options_ok($_REQUEST['magick_mogrify_options'] ?? ''), VT_IS_TRUE, 'The mogrify options may contain only letters, digits, spaces and + - " * . % : # , = /');
 
+    // SMTP password: never sent back to the browser, so an empty field keeps the saved one.
+    // It is stored encrypted; a value saved before encryption is encrypted when kept.
+    $smtp_password = (string)($_REQUEST['smtp_password'] ?? '');
+    if( !empty($_REQUEST['smtp_password_remove']) )
+    {
+        $smtp_password = '';
+    }
+    else if( $smtp_password === '' )
+    {
+        $smtp_password = (string)($C['smtp_password'] ?? '');
+        if( $smtp_password !== '' && strpos($smtp_password, 'gcm:') !== 0 )
+        {
+            $smtp_password = smtp_encrypt($smtp_password);
+        }
+    }
+    else
+    {
+        $smtp_password = smtp_encrypt($smtp_password);
+    }
+    unset($_REQUEST['smtp_password_remove']);
+    $v->Register($smtp_password !== false, VT_IS_TRUE, 'The SMTP password could not be encrypted: the ' . DIR_DATA . ' folder must be writable by TradeX');
+
     if( !$v->Validate() )
     {
         return JSON::Warning(array(JSON_KEY_MESSAGE => 'Settings could not be saved; please fix the following items',
                                    JSON_KEY_WARNINGS => $v->GetErrors()));
     }
 
+    $_REQUEST['smtp_password'] = $smtp_password;
     write_config($_REQUEST);
 
     JSON::Success(array(JSON_KEY_MESSAGE => 'Global software settings have been saved!',
