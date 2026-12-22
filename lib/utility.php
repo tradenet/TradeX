@@ -2593,19 +2593,20 @@ function trade_delete($domains)
             continue;
         }
 
-        $trade = $db->Retrieve($domain);
+        // A trade already gone still has its files cleaned up below
+        $trade = $db->Retrieve($domain) ?: array();
 
-        if( $_REQUEST['flag_blacklist_domain'] )
+        if( !empty($_REQUEST['flag_blacklist_domain']) )
         {
             file_append(FILE_BLACKLIST_DOMAIN, "$domain|{$_REQUEST['blacklist_reason']}\n");
         }
 
-        if( $_REQUEST['flag_blacklist_server_ip'] && ($ip = gethostbyname($domain)) != $domain )
+        if( !empty($_REQUEST['flag_blacklist_server_ip']) && ($ip = gethostbyname($domain)) != $domain )
         {
             file_append(FILE_BLACKLIST_SERVER_IP, "$ip|{$_REQUEST['blacklist_reason']}\n");
         }
 
-        if( $_REQUEST['flag_blacklist_email'] && !string_is_empty($trade['email']) )
+        if( !empty($_REQUEST['flag_blacklist_email']) && !string_is_empty($trade['email'] ?? '') )
         {
             file_append(FILE_BLACKLIST_EMAIL, "{$trade['email']}|{$_REQUEST['blacklist_reason']}\n");
         }
@@ -2627,7 +2628,7 @@ function trade_delete($domains)
         file_delete(DIR_TRADE_STATS . "/$domain-in");
         file_delete(DIR_TRADE_STATS . "/$domain-out");
 
-        if( $trade['thumbnails'] > 0 )
+        if( ($trade['thumbnails'] ?? 0) > 0 )
         {
             for( $i = 1; $i <= $trade['thumbnails']; $i++ )
             {
