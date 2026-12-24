@@ -21,7 +21,7 @@
                                        '{$site_name}' => "Trade's site name",
                                        '{$site_description}' => "Trade's site description",
                                        '{$email}' => "Webmaster's E-mail",
-                                       '{$icq}' => "Webmaster's ICQ #",
+                                       '{$icq}' => "Webmaster's Telegram username",
                                        '{$nickname}' => "Webmaster's name/nickname");
                   ?>
                   <table class="exportables-legend" cellspacing="0">

@@ -90,7 +90,7 @@
                       <option value="email">E-mail</option>
                       <option value="password">Password</option>
                       <option value="nickname">Nick</option>
-                      <option value="icq">ICQ #</option>
+                      <option value="icq">Telegram Username</option>
                       <option value="grabber_url">Grabber URL</option>
                       <option value="trigger_strings">Trigger Strings</option>
                       <option value="banner">Banner</option>
@@ -171,7 +171,7 @@
                   <span><input type="text" name="password" value="" size="15"><?php if( !empty($item['password']) ): ?> <img src="images/key-16x16.png" title="Password Set" style="vertical-align: middle;"/><?php endif; ?></span>
                   <label class="very-short">Nick:</label>
                   <span><input type="text" name="nickname" value="<?php echo $item['nickname']; ?>" size="15"></span>
-                  <label class="very-short">ICQ #:</label>
+                  <label class="very-short">Telegram:</label>
                   <span><input type="text" name="icq" value="<?php echo $item['icq']; ?>" size="15"></span>
                 </div>
 

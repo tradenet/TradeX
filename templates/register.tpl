@@ -79,8 +79,8 @@
         {/if}
 
         <tr>
-          <td class="fw-bold ta-right va-top">{if $g_config.flag_req_icq}<span class="required">*</span> {/if}ICQ Number</td>
-          <td><input type="text" size="15" name="icq" value="{$g_request.icq}" /></td>
+          <td class="fw-bold ta-right va-top">{if $g_config.flag_req_icq}<span class="required">*</span> {/if}Telegram Username</td>
+          <td><input type="text" size="25" name="icq" value="{$g_request.icq}" /></td>
         </tr>
         <tr>
           <td class="fw-bold ta-right va-top">{if $g_config.flag_req_nickname}<span class="required">*</span> {/if}Name/Nickname</td>

@@ -75,7 +75,7 @@
                   <span><input type="text" name="nickname" value="" size="15"></span>
                   <label class="very-short updatefield">
                     <input type="hidden" name="flag_update[icq]" value="0" />
-                    ICQ #:
+                    Telegram:
                   </label>
                   <span><input type="text" name="icq" value="" size="15"></span>
                 </div>

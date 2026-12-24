@@ -14,6 +14,16 @@ function trade_register_fields()
 }
 
 /**
+ * The username alone, from "@name", "t.me/name" or "https://t.me/name".
+ * The field is still called 'icq' in the trade files, templates, settings and the
+ * suite API: it held the ICQ number until ICQ closed.
+ */
+function trade_telegram_username($value)
+{
+    return preg_replace('~^(?:(?:https?://)?(?:www\.)?(?:t|telegram)\.me/|@)|/$~i', '', trim($value));
+}
+
+/**
  * Check the registration fields and, unless $options['dry_run'], add the trade.
  *
  * $input    the form fields; tidied on the way (tags stripped, missing ones empty)
@@ -72,7 +82,8 @@ function trade_register(array &$input, array $options = array())
 
     if( !empty($C['flag_req_icq']) || !empty($input['icq']) )
     {
-        $v->Register($input['icq'], VT_IS_NUMERIC, "The 'ICQ Number' field must be numeric");
+        $input['icq'] = trade_telegram_username($input['icq']);
+        $v->Register(preg_match('~^[a-z][a-z0-9_]{3,31}$~i', $input['icq']) === 1, VT_IS_TRUE, "The 'Telegram Username' field must be a Telegram username: 4 to 32 letters, numbers and underscores, starting with a letter");
     }
 
     if( !empty($C['flag_req_nickname']) || !empty($input['nickname']) )

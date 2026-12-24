@@ -233,7 +233,7 @@
                     <?php echo form_checkbox('flag_req_email', 'E-mail Address', isset($C['flag_req_email']) ? $C['flag_req_email'] : false); ?><br />
                     <?php echo form_checkbox('flag_req_site_name', 'Site Name', isset($C['flag_req_site_name']) ? $C['flag_req_site_name'] : false); ?><br />
                     <?php echo form_checkbox('flag_req_site_description', 'Site Description', isset($C['flag_req_site_description']) ? $C['flag_req_site_description'] : false); ?><br />
-                    <?php echo form_checkbox('flag_req_icq', 'ICQ Number', isset($C['flag_req_icq']) ? $C['flag_req_icq'] : false); ?><br />
+                    <?php echo form_checkbox('flag_req_icq', 'Telegram Username', isset($C['flag_req_icq']) ? $C['flag_req_icq'] : false); ?><br />
                     <?php echo form_checkbox('flag_req_nickname', 'Name/Nickname', isset($C['flag_req_nickname']) ? $C['flag_req_nickname'] : false); ?><br />
                     <?php echo form_checkbox('flag_req_banner', 'Banner URL', isset($C['flag_req_banner']) ? $C['flag_req_banner'] : false); ?>
                   </span>
