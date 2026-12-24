@@ -45,6 +45,15 @@ TradeX also has a copy. TGPX's TGP pages on that domain load it from `/tx/js/age
 install TradeX in the `tx/` folder of each domain, as the installation guide recommends. If the
 copy is missing, the pages load TGPX's copy instead.
 
+## Telegram Username (was ICQ Number)
+
+The signup form and the control panel ask for a Telegram username where they used to ask for an ICQ number.
+
+- Signup accepts `john_doe`, `@john_doe` or `https://t.me/john_doe`, and stores `john_doe`. A name has 4 to 32 letters, numbers and underscores, and starts with a letter. What you enter in the control panel is saved as typed.
+- The field is optional. To require it, tick "Telegram Username" among the required fields in Global Settings. LinkX's shared signup form asks for it only then.
+- **In code the field is still called `icq`:** in the trade files, the templates (`{$g_trade.icq}`), the setting `flag_req_icq` and the suite API. Don't rename it in one place only.
+- When upgrading, a `templates/register.tpl` you have edited keeps its old "ICQ Number" label. Change it by hand, then run Templates > Recompile All Templates.
+
 ## Tracking passphrase
 
 `in.php`, `out.php` and `image.php` sign the visitor cookie with the passphrase from **Global Settings**. The control panel writes their settings, the passphrase included, to `data/tracker-config.php`. That file is generated and is not in git; the scripts themselves are never modified, so `git pull` updates them cleanly.
