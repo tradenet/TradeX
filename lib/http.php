@@ -331,6 +331,13 @@ class HTTP
         }
 
         $parsed = parse_url($start_url);
+
+        // Address without a scheme (//host/path): same scheme as the page it is on
+        if( substr($relative_url, 0, 2) == '//' )
+        {
+            return (isset($parsed['scheme']) ? $parsed['scheme'] : 'http') . ':' . $relative_url;
+        }
+
         $base_url = (isset($parsed['scheme']) ? $parsed['scheme'] : 'http') . '://' . (isset($parsed['host']) ? $parsed['host'] : 'localhost') . (isset($parsed['port']) ? ':' . $parsed['port'] : '');
 
         if( $relative_url[0] == '/' )
